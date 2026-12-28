@@ -1,0 +1,688 @@
+/* ============================================================================
+ * William Xia Personal Portfolio — Base Matte Editorial Shell & Tokens
+ * Aligned strictly with DESIGN_SPEC.md (OPPO x Tencent anti-plastic system)
+ * Zero glassmorphism, zero neon glows, zero CDN dependencies.
+ * ============================================================================ */
+
+:root {
+  /* === Matte Architectural Surfaces === */
+  --surface-cinema: #0E1013;           /* Ch 01 / Ch 03 / Ch 06 base cinema charcoal */
+  --surface-cinema-elevated: #161A20;  /* Ch 03 subtle hover / active row surface */
+  --surface-limestone: #F5F4F0;        /* Ch 02 warm matte limestone */
+  --surface-limestone-hover: #ECEAE3;  /* Ch 02 subtle matte hover */
+  --surface-gallery: #FFFFFF;          /* Ch 04 right column, Detail Drawer, Ch 05 insight card */
+  --surface-lavender: #EFEBF5;         /* Ch 04 left stage — pixel match to ghost-logo.png */
+  --surface-lavender-pill: #E4DDF0;    /* Ch 04 subtle pill tint on lavender */
+  --surface-navy: #0A1D3B;             /* Ch 05 Tencent corporate deep navy */
+  --surface-navy-frame: #0F274D;       /* Ch 05 architectural SVG chart stage */
+
+  /* === Matte Editorial Inks === */
+  --ink-dark-primary: #111214;
+  --ink-dark-secondary: #4E525A;
+  --ink-dark-muted: #7B808A;
+
+  --ink-light-pure: #FFFFFF;
+  --ink-light-primary: #F5F4F0;
+  --ink-light-secondary: rgba(245, 244, 240, 0.72);
+  --ink-light-muted: rgba(245, 244, 240, 0.46);
+
+  /* === Architectural 1px Hairlines === */
+  --line-on-light: #DCDAD4;
+  --line-on-light-strong: #111214;
+  --line-on-dark: rgba(255, 255, 255, 0.14);
+  --line-on-dark-strong: rgba(255, 255, 255, 0.36);
+  --line-on-navy: rgba(255, 255, 255, 0.15);
+
+  /* === Scoped Chapter Accents (Strictly Local) === */
+  --accent-warm-sand: #C9B59C;
+
+  /* Ch 04 GhostLedger (pixel-sampled from assets/ghost-logo.png) */
+  --ghost-ink: #3A334A;
+  --ghost-pine: #528069;
+  --ghost-terracotta: #C2735C;
+  --ghost-blush: #E8C4D4;
+
+  /* Ch 05 User Journey Curve (cultured cerulean — zero neon) */
+  --journey-curve-start: #60A5FA;
+  --journey-curve-end: #FFFFFF;
+  --journey-grid: rgba(255, 255, 255, 0.08);
+  --journey-active-col: rgba(96, 165, 250, 0.08);
+
+  /* === Typography (Offline-Safe System Editorial Stack) === */
+  --font-sans: "Noto Sans SC", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei UI", "Microsoft YaHei", -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-serif: "Georgia", "Times New Roman", "Songti SC", serif;
+  --font-mono: "Cascadia Mono", "SF Mono", "Consolas", monospace;
+
+  /* === Motion & Radii === */
+  --ease-editorial: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-tactile: cubic-bezier(0.16, 1, 0.3, 1);
+  --radius-sheet-start: 36px;
+  --radius-card: 2px;
+  --radius-pill: 999px;
+
+  /* === Fixed Chrome Footprints & Content Safe-Area Contract (synced to DESIGN_SPEC.md) === */
+  --topbar-height: 62px;
+  --chrome-inset-y: clamp(18px, 3vh, 30px);
+
+  --safe-top: clamp(66px, 9vh, 88px);         /* Clears topbar + editorial breathing room */
+  --safe-bottom: clamp(64px, 9.5vh, 84px);    /* Clears horizontal OPPO rail & scroll cue */
+  --safe-left: clamp(28px, 4.5vw, 64px);      /* Generous editorial left gutter */
+  --safe-right: clamp(28px, 4.5vw, 64px);     /* Balanced editorial right gutter */
+
+  /* === Adaptive Chrome Ink Variables (Default: light ink on dark cinema) === */
+  --topbar-ink: #FFFFFF;
+  --topbar-ink-muted: rgba(255, 255, 255, 0.62);
+  --topbar-ink-faint: rgba(255, 255, 255, 0.34);
+  --topbar-line: rgba(255, 255, 255, 0.85);
+
+  --bottom-ink: #FFFFFF;
+  --bottom-ink-muted: rgba(255, 255, 255, 0.44);
+  --bottom-line: rgba(255, 255, 255, 0.32);
+  --bottom-line-strong: rgba(255, 255, 255, 0.88);
+}
+
+/* Adaptive Topbar Ink Theme (light = #FFFFFF on dark, dark = #111214 on light) */
+body[data-topbar-theme="dark"] {
+  --topbar-ink: #111214;
+  --topbar-ink-muted: rgba(17, 18, 20, 0.58);
+  --topbar-ink-faint: rgba(17, 18, 20, 0.30);
+  --topbar-line: rgba(17, 18, 20, 0.88);
+}
+
+/* Adaptive Bottom Chrome (OPPO Rail + Scroll Cue) Ink Theme */
+body[data-bottom-theme="dark"] {
+  --bottom-ink: #111214;
+  --bottom-ink-muted: rgba(17, 18, 20, 0.42);
+  --bottom-line: rgba(17, 18, 20, 0.24);
+  --bottom-line-strong: rgba(17, 18, 20, 0.88);
+}
+
+/* ============================================================================
+ * Reset & Base Document
+ * ============================================================================ */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  overscroll-behavior: none;
+  background-color: var(--surface-cinema);
+  color: var(--ink-light-primary);
+  font-family: var(--font-sans);
+  font-size: 16px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+}
+
+h1, h2, h3, h4, p, ol, ul, figure {
+  margin: 0;
+  padding: 0;
+}
+
+ol, ul {
+  list-style: none;
+}
+
+button {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+img, svg {
+  display: block;
+}
+
+button:focus-visible,
+a:focus-visible {
+  outline: 1.5px solid currentColor;
+  outline-offset: 3px;
+}
+
+/* ============================================================================
+ * Top 2px Hairline Scroll Progress Track
+ * ============================================================================ */
+.scroll-progress-track {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 2px;
+  z-index: 140;
+  pointer-events: none;
+  background: transparent;
+}
+
+.scroll-progress-fill {
+  width: 100%;
+  height: 100%;
+  background-color: var(--topbar-line);
+  transform-origin: left center;
+  transform: scaleX(0);
+  will-change: transform;
+  transition: background-color 260ms var(--ease-editorial);
+}
+
+/* ============================================================================
+ * Adaptive Minimal Editorial Topbar (#site-topbar)
+ * ============================================================================ */
+.site-topbar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: var(--topbar-height);
+  padding: 0 var(--safe-right) 0 var(--safe-left);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  z-index: 120;
+  pointer-events: none;
+  color: var(--topbar-ink);
+  transition: color 260ms var(--ease-editorial);
+}
+
+.topbar-brand {
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 6px 0;
+  color: var(--topbar-ink);
+  transition: opacity 220ms var(--ease-editorial), color 260ms var(--ease-editorial);
+}
+
+.topbar-brand:hover {
+  opacity: 0.78;
+}
+
+.brand-en {
+  font-family: var(--font-serif);
+  font-size: 15px;
+  font-weight: 400;
+  letter-spacing: 0.04em;
+  line-height: 1;
+}
+
+.brand-slash {
+  font-family: var(--font-serif);
+  font-size: 12px;
+  color: var(--topbar-ink-faint);
+  transition: color 260ms var(--ease-editorial);
+}
+
+.brand-cn {
+  font-family: var(--font-sans);
+  font-size: 12px;
+  font-weight: 400;
+  letter-spacing: 0.06em;
+  color: var(--topbar-ink-muted);
+  transition: color 260ms var(--ease-editorial);
+}
+
+.top-nav {
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 28px;
+}
+
+.top-nav-link {
+  position: relative;
+  padding: 8px 0;
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+  color: var(--topbar-ink-muted);
+  transition: color 240ms var(--ease-editorial);
+}
+
+.top-nav-link::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 2px;
+  height: 1px;
+  background-color: var(--topbar-ink);
+  transform: scaleX(0);
+  transform-origin: left center;
+  transition: transform 280ms var(--ease-editorial), background-color 260ms var(--ease-editorial);
+}
+
+.top-nav-link:hover,
+.top-nav-link.is-active {
+  color: var(--topbar-ink);
+}
+
+.top-nav-link.is-active::after,
+.top-nav-link:hover::after {
+  transform: scaleX(1);
+}
+
+/* ============================================================================
+ * Stage & 6 Stacked Full-Viewport Physical Chapter Sheets
+ * ============================================================================ */
+.stage {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  overflow: hidden;
+  background-color: var(--surface-cinema);
+}
+
+.chapter {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  transform-origin: 50% 42%;
+  will-change: transform, border-radius;
+  contain: layout style;
+}
+
+/* Strict physical sheet stacking order */
+#ch-0 { z-index: 10; }
+#ch-1 { z-index: 20; }
+#ch-2 { z-index: 30; }
+#ch-3 { z-index: 40; }
+#ch-4 { z-index: 50; }
+#ch-5 { z-index: 60; }
+
+/* Opaque matte base surfaces (zero bleed-through during motion) */
+.chapter--cinema {
+  background-color: var(--surface-cinema);
+  color: var(--ink-light-primary);
+}
+
+.chapter--limestone {
+  background-color: var(--surface-limestone);
+  color: var(--ink-dark-primary);
+}
+
+.chapter--split {
+  background: linear-gradient(
+    90deg,
+    var(--surface-lavender) 0%,
+    var(--surface-lavender) 44%,
+    var(--surface-gallery) 44%,
+    var(--surface-gallery) 100%
+  );
+  color: var(--ink-dark-primary);
+}
+
+.chapter--navy {
+  background-color: var(--surface-navy);
+  color: var(--ink-light-primary);
+}
+
+/* Receding depth dimmer (controlled by engine via --sheet-dim, keeps inner DOM untouched) */
+.chapter::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-color: #06080B;
+  opacity: var(--sheet-dim, 0);
+  pointer-events: none;
+  z-index: 95;
+}
+
+/* Subtle physical paper lip shadow strictly while a sheet is rising */
+.chapter.is-rising {
+  box-shadow: 0 -24px 64px rgba(0, 0, 0, var(--sheet-lip-alpha, 0));
+}
+
+/* ============================================================================
+ * OPPO-Style Horizontal Bottom-Left Chapter Rail (#chapter-rail)
+ * Only the active chapter expands horizontally with crisp hairline + bold title
+ * ============================================================================ */
+.chapter-rail {
+  position: fixed;
+  left: var(--safe-left);
+  bottom: var(--chrome-inset-y);
+  height: 28px;
+  display: flex;
+  align-items: center;
+  z-index: 120;
+  color: var(--bottom-ink);
+  transition: color 260ms var(--ease-editorial);
+}
+
+.rail-list {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 14px;
+}
+
+.rail-item {
+  display: inline-flex;
+  align-items: center;
+}
+
+.rail-btn {
+  display: inline-flex;
+  align-items: center;
+  height: 28px;
+  padding: 0;
+  color: var(--bottom-ink);
+  white-space: nowrap;
+}
+
+.rail-index {
+  font-family: var(--font-serif);
+  font-size: 12px;
+  font-weight: 400;
+  letter-spacing: 0.06em;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  opacity: 0.42;
+  transition: opacity 260ms var(--ease-editorial);
+}
+
+.rail-tick {
+  display: inline-block;
+  width: 0;
+  height: 1px;
+  margin-left: 0;
+  background-color: currentColor;
+  opacity: 0;
+  transition:
+    width 320ms var(--ease-editorial),
+    margin-left 280ms var(--ease-editorial),
+    opacity 240ms var(--ease-editorial);
+}
+
+.rail-label {
+  display: inline-block;
+  margin-left: 0;
+  max-width: 0;
+  overflow: hidden;
+  opacity: 0;
+  font-family: var(--font-sans);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  line-height: 1;
+  transform: translateX(-4px);
+  transition:
+    max-width 340ms var(--ease-editorial),
+    margin-left 300ms var(--ease-editorial),
+    opacity 260ms var(--ease-editorial),
+    transform 340ms var(--ease-editorial);
+}
+
+/* Hover preview on inactive chapters */
+.rail-btn:hover .rail-index {
+  opacity: 0.86;
+}
+
+.rail-btn:hover .rail-tick {
+  width: 10px;
+  margin-left: 6px;
+  opacity: 0.65;
+}
+
+.rail-btn:hover .rail-label {
+  margin-left: 6px;
+  max-width: 72px;
+  opacity: 0.78;
+  transform: translateX(0);
+}
+
+/* Active chapter expands horizontally with crisp hairline dash + bold title */
+.rail-item.is-active .rail-index {
+  opacity: 1;
+}
+
+.rail-item.is-active .rail-tick {
+  width: 16px;
+  margin-left: 7px;
+  opacity: 0.92;
+}
+
+.rail-item.is-active .rail-label {
+  margin-left: 7px;
+  max-width: 78px;
+  opacity: 1;
+  transform: translateX(0);
+}
+
+/* ============================================================================
+ * Minimal Bottom-Right Circular Scroll Cue (#scroll-cue)
+ * ============================================================================ */
+.scroll-cue {
+  position: fixed;
+  right: var(--safe-right);
+  bottom: clamp(16px, 2.8vh, 28px);
+  width: 40px;
+  height: 40px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--bottom-line);
+  background: transparent;
+  color: var(--bottom-ink);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 120;
+  transition:
+    color 260ms var(--ease-editorial),
+    border-color 260ms var(--ease-editorial),
+    transform 240ms var(--ease-editorial);
+}
+
+.scroll-cue:hover {
+  border-color: var(--bottom-line-strong);
+  transform: translateY(2px);
+}
+
+.scroll-cue.is-return:hover {
+  transform: translateY(-2px);
+}
+
+.scroll-cue-icon {
+  width: 16px;
+  height: 16px;
+  transition: transform 340ms var(--ease-editorial);
+}
+
+.scroll-cue.is-return .scroll-cue-icon {
+  transform: rotate(180deg);
+}
+
+/* ============================================================================
+ * Architectural Matte Detail Drawer Overlay Structural Shell (#detail-drawer)
+ * (Inner content & typography detailed by css/chapters.css + js/chapters.js)
+ * ============================================================================ */
+.detail-drawer {
+  position: fixed;
+  inset: 0;
+  z-index: 220;
+  pointer-events: none;
+  visibility: hidden;
+}
+
+.detail-drawer.is-open,
+.detail-drawer[aria-hidden="false"] {
+  pointer-events: auto;
+  visibility: visible;
+}
+
+/* ============================================================================
+ * Minimalist Opaque Matte Toast Notification (#toast-region)
+ * ============================================================================ */
+.toast-region {
+  position: fixed;
+  left: 50%;
+  bottom: var(--chrome-inset-y);
+  transform: translate3d(-50%, 14px, 0);
+  z-index: 260;
+  pointer-events: none;
+  opacity: 0;
+  padding: 9px 18px;
+  border-radius: var(--radius-pill);
+  background-color: var(--ink-dark-primary);
+  color: var(--ink-light-pure);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  font-size: 12.5px;
+  font-weight: 500;
+  letter-spacing: 0.03em;
+  white-space: nowrap;
+  transition: opacity 220ms var(--ease-editorial), transform 260ms var(--ease-editorial);
+}
+
+.toast-region.is-visible {
+  opacity: 1;
+  transform: translate3d(-50%, 0, 0);
+}
+
+/* ============================================================================
+ * Deterministic Capture Mode (zero CSS transition lag for QA & 20fps GIF)
+ * ============================================================================ */
+html.is-deterministic .scroll-progress-fill,
+html.is-deterministic .site-topbar,
+html.is-deterministic .site-topbar *,
+html.is-deterministic .site-topbar *::before,
+html.is-deterministic .site-topbar *::after,
+html.is-deterministic .chapter-rail,
+html.is-deterministic .chapter-rail *,
+html.is-deterministic .scroll-cue,
+html.is-deterministic .scroll-cue *,
+html.is-deterministic .chapter,
+html.is-deterministic .chapter::after,
+html.is-deterministic .chapter *,
+html.is-deterministic .chapter *::before,
+html.is-deterministic .chapter *::after {
+  transition: none !important;
+}
+
+/* ============================================================================
+ * Responsive Breakpoints
+ * Calibrated for 1440x900, 1280x760, 960x576, 880x528 (GIF), & narrow screens
+ * ============================================================================ */
+@media (max-width: 960px), (max-height: 600px) {
+  :root {
+    --topbar-height: 50px;
+    --chrome-inset-y: 14px;
+    --safe-top: 56px;
+    --safe-bottom: 52px;
+    --safe-left: 28px;
+    --safe-right: 28px;
+  }
+
+  .brand-en {
+    font-size: 14px;
+  }
+
+  .brand-cn,
+  .top-nav-link {
+    font-size: 12px;
+  }
+
+  .top-nav {
+    gap: 20px;
+  }
+
+  .chapter-rail {
+    height: 24px;
+  }
+
+  .rail-list {
+    gap: 11px;
+  }
+
+  .rail-btn {
+    height: 24px;
+  }
+
+  .rail-index,
+  .rail-label {
+    font-size: 11px;
+  }
+
+  .rail-item.is-active .rail-tick {
+    width: 12px;
+    margin-left: 5px;
+  }
+
+  .rail-item.is-active .rail-label {
+    margin-left: 5px;
+  }
+
+  .scroll-cue {
+    bottom: 12px;
+    width: 34px;
+    height: 34px;
+  }
+
+  .scroll-cue-icon {
+    width: 14px;
+    height: 14px;
+  }
+}
+
+@media (max-width: 680px) {
+  :root {
+    --topbar-height: 48px;
+    --chrome-inset-y: 12px;
+    --safe-top: 54px;
+    --safe-bottom: 50px;
+    --safe-left: 18px;
+    --safe-right: 18px;
+  }
+
+  .brand-slash,
+  .brand-cn {
+    display: none;
+  }
+
+  .top-nav {
+    gap: 14px;
+  }
+
+  .rail-list {
+    gap: 9px;
+  }
+
+  .rail-btn:hover .rail-tick,
+  .rail-btn:hover .rail-label {
+    width: 0;
+    max-width: 0;
+    margin-left: 0;
+    opacity: 0;
+  }
+
+  .chapter--split {
+    background: var(--surface-gallery);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .scroll-progress-fill,
+  .site-topbar,
+  .chapter-rail *,
+  .scroll-cue,
+  .scroll-cue-icon {
+    transition-duration: 1ms !important;
+  }
+}
