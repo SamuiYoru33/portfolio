@@ -66,23 +66,25 @@
   --ghost-ink-secondary: rgba(232, 227, 246, 0.74);
   --ghost-ink-muted: rgba(196, 188, 222, 0.52);
 
-  /* === Ch 05 Midnight Observatory Slate-Indigo (Journey Insight 3D Workbench) === */
-  --surface-observatory: #09101E;          /* Deep twilight-indigo base */
-  --surface-observatory-mid: #0E182B;      /* Mid-canvas indigo */
-  --surface-observatory-panel: rgba(14, 23, 42, 0.90);
-  --surface-observatory-dock: #121D33;     /* Docked evidence dossier & active chip */
-  --line-on-observatory: rgba(176, 204, 244, 0.13);
-  --line-on-observatory-strong: rgba(176, 204, 244, 0.30);
+  /* === Ch 05 Warm Smoked Obsidian-Espresso × Champagne-Copper (NovaBrew S1 Workbench) === */
+  --surface-observatory: #100E12;          /* Deep smoked obsidian-espresso base */
+  --surface-observatory-mid: #171316;      /* Mid-canvas warm espresso */
+  --surface-observatory-panel: #141216;
+  --surface-observatory-dock: #1C181C;     /* Docked evidence dossier & active chip */
+  --line-on-observatory: rgba(236, 222, 204, 0.13);
+  --line-on-observatory-strong: rgba(236, 222, 204, 0.28);
 
-  /* Observatory Telemetry Accents (bridging Ch 04 blue-violet -> Ch 06 amber horizon) */
-  --obs-cerulean: #7AB8FF;                 /* Primary telemetry & healthy nodes */
-  --obs-cerulean-soft: rgba(122, 184, 255, 0.14);
-  --obs-amber: #E0A06B;                    /* Pain-point valley & P0/P1 hardware alert */
-  --obs-amber-soft: rgba(224, 160, 107, 0.15);
-  --obs-sage: #7CC7A4;                     /* Validated recovery / positive baseline */
-  --obs-ink-primary: #F4F7FC;
-  --obs-ink-secondary: rgba(226, 235, 248, 0.74);
-  --obs-ink-muted: rgba(170, 192, 224, 0.54);
+  /* Warm Espresso Telemetry Accents (bridging Ch 04 obsidian-violet -> Ch 06 dusk copper horizon) */
+  --obs-champagne: #E2C9A6;                /* Primary warm sand-gold accent */
+  --obs-champagne-soft: rgba(226, 201, 166, 0.14);
+  --obs-cerulean: #E2C9A6;                 /* Legacy alias remapped to champagne (zero cold blue) */
+  --obs-cerulean-soft: rgba(226, 201, 166, 0.14);
+  --obs-amber: #E58352;                    /* Burnished sunset copper / terracotta for P0 pain point & active pour */
+  --obs-amber-soft: rgba(229, 131, 82, 0.15);
+  --obs-sage: #86B89A;                     /* Muted eucalyptus sage for 05 迭代 recovery peak */
+  --obs-ink-primary: #F7F3EC;
+  --obs-ink-secondary: rgba(242, 232, 220, 0.74);
+  --obs-ink-muted: rgba(224, 210, 194, 0.48);
 
   /* === Reusable Tactile Dark Film Grain (Inline SVG Data-URI, Zero Network) === */
   --film-grain-svg: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='1'/%3E%3C/svg%3E");
@@ -386,19 +388,14 @@ a:focus-visible {
 }
 
 .chapter--observatory,
-.chapter--journey {
-  background:
-    radial-gradient(ellipse 56% 44% at 84% 96%, rgba(224, 160, 107, 0.10) 0%, transparent 68%),
-    radial-gradient(ellipse 58% 52% at 18% 22%, rgba(96, 152, 240, 0.10) 0%, transparent 66%),
-    linear-gradient(168deg, #09101E 0%, #0D172B 56%, #141D2F 100%);
-  color: var(--obs-ink-primary);
-  --sheet-edge-tint: rgba(148, 194, 255, 0.32);
-}
-
+.chapter--journey,
 .chapter--navy {
-  background-color: var(--surface-observatory, var(--surface-navy));
-  color: var(--obs-ink-primary, var(--ink-light-primary));
-  --sheet-edge-tint: rgba(148, 194, 255, 0.32);
+  background:
+    radial-gradient(ellipse 64% 52% at 78% 82%, rgba(229, 131, 82, 0.09) 0%, transparent 66%),
+    radial-gradient(ellipse 52% 46% at 14% 12%, rgba(164, 142, 186, 0.05) 0%, transparent 62%),
+    linear-gradient(155deg, #100E12 0%, #151216 54%, #1A1517 100%);
+  color: var(--obs-ink-primary);
+  --sheet-edge-tint: rgba(226, 201, 166, 0.24);
 }
 
 #ch-5 {

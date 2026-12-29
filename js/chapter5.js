@@ -2,14 +2,16 @@
  * ============================================================================
  * Chapter 05 Module — 项目 II · 用户旅程可视化与 3D 硬件反馈交互工作台 (#ch-4)
  * File: js/chapter5.js
- * Theme: Midnight Observatory Spatial Telemetry & NovaBrew S1 3D Workbench
+ * Theme: Warm Smoked Obsidian-Espresso × Champagne-Copper (NovaBrew S1)
  * Exposes:
  *   window.Chapter5Module = {
  *     mount(sectionEl, data, ctx),
  *     update(t, ambientTime, isDeterministic, state),
  *     setActiveNode(idx),
  *     setScoreMode(modeId),
- *     setExploded(flag)
+ *     setViewMode(modeId),     // 'replay' (default) | 'explode'
+ *     togglePlayback(forceOn), // Play/Pause animated journey cycle
+ *     setExploded(flag)        // Backward-compat alias for setViewMode
  *   }
  * ============================================================================
  */
@@ -56,23 +58,15 @@
       var cp2y = p2.y - (p3.y - p1.y) / 6;
       d +=
         ' C ' +
-        cp1x.toFixed(1) +
-        ' ' +
-        cp1y.toFixed(1) +
-        ', ' +
-        cp2x.toFixed(1) +
-        ' ' +
-        cp2y.toFixed(1) +
-        ', ' +
-        p2.x.toFixed(1) +
-        ' ' +
-        p2.y.toFixed(1);
+        cp1x.toFixed(1) + ' ' + cp1y.toFixed(1) + ', ' +
+        cp2x.toFixed(1) + ' ' + cp2y.toFixed(1) + ', ' +
+        p2.x.toFixed(1) + ' ' + p2.y.toFixed(1);
     }
     return d;
   }
 
   /* --------------------------------------------------------------------------
-   * SVG Chart & 3D Axonometric Constants
+   * SVG Chart & 3D Axonometric CAD Constants
    * ------------------------------------------------------------------------ */
   var SVG_W = 640;
   var SVG_H = 240;
@@ -80,7 +74,6 @@
   var Y_MID = 118;
   var Y_BOTTOM = 202;
 
-  // Orthographic 3D-to-2D CAD Projection for NovaBrew S1 (viewBox 0 0 390 212)
   var ISO_ORIGIN_X = 136;
   var ISO_ORIGIN_Y = 172;
   var ISO_SCALE = 33.2;
@@ -114,36 +107,26 @@
   }
 
   function isoPolygon(pts3d, cls) {
-    var pts2d = pts3d.map(function (p) {
+    return '<polygon class="' + cls + '" points="' + fmtPts(pts3d.map(function (p) {
       return isoProject(p[0], p[1], p[2]);
-    });
-    return '<polygon class="' + cls + '" points="' + fmtPts(pts2d) + '"></polygon>';
+    })) + '"></polygon>';
   }
 
   function isoPolyline(pts3d, cls) {
-    var pts2d = pts3d.map(function (p) {
+    return '<polyline class="' + cls + '" points="' + fmtPts(pts3d.map(function (p) {
       return isoProject(p[0], p[1], p[2]);
-    });
-    return '<polyline class="' + cls + '" points="' + fmtPts(pts2d) + '"></polyline>';
+    })) + '"></polyline>';
   }
 
   function isoBox(cx, cy, cz, w, h, d, opts) {
     var o = opts || {};
-    var x0 = cx - w / 2;
-    var x1 = cx + w / 2;
-    var y0 = cy - h / 2;
-    var y1 = cy + h / 2;
-    var z0 = cz - d / 2;
-    var z1 = cz + d / 2;
-
-    var frontCls = o.frontClass || 'hw-face-front';
-    var rightCls = o.rightClass || 'hw-face-right';
-    var topCls = o.topClass || 'hw-face-top';
-
+    var x0 = cx - w / 2, x1 = cx + w / 2;
+    var y0 = cy - h / 2, y1 = cy + h / 2;
+    var z0 = cz - d / 2, z1 = cz + d / 2;
     return (
-      isoPolygon([[x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1]], frontCls) +
-      isoPolygon([[x1, y0, z1], [x1, y0, z0], [x1, y1, z0], [x1, y1, z1]], rightCls) +
-      isoPolygon([[x0, y1, z1], [x1, y1, z1], [x1, y1, z0], [x0, y1, z0]], topCls)
+      isoPolygon([[x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1]], o.frontClass || 'hw-face-front') +
+      isoPolygon([[x1, y0, z1], [x1, y0, z0], [x1, y1, z0], [x1, y1, z1]], o.rightClass || 'hw-face-right') +
+      isoPolygon([[x0, y1, z1], [x1, y1, z1], [x1, y1, z0], [x0, y1, z0]], o.topClass || 'hw-face-top')
     );
   }
 
@@ -163,16 +146,13 @@
     var bot = isoRingPts(cx, y0, cz, rBot, rBot, n);
     var top = isoRingPts(cx, y1, cz, rTop, rTop, n);
 
-    var iMin = 0;
-    var iMax = 0;
+    var iMin = 0, iMax = 0;
     for (var i = 1; i < n; i++) {
       if (bot[i].x + top[i].x < bot[iMin].x + top[iMin].x) iMin = i;
       if (bot[i].x + top[i].x > bot[iMax].x + top[iMax].x) iMax = i;
     }
 
-    // Collect both bottom arcs between iMax and iMin; pick the front-facing arc (larger screen Y)
-    var arcFwd = [];
-    var idx = iMax;
+    var arcFwd = [], idx = iMax;
     while (true) {
       arcFwd.push(bot[idx]);
       if (idx === iMin) break;
@@ -189,38 +169,33 @@
 
     var midF = arcFwd[Math.floor(arcFwd.length / 2)];
     var midB = arcBwd[Math.floor(arcBwd.length / 2)];
-    var frontArc = midF.y >= midB.y ? arcFwd : arcBwd;
+    var usePlus = midF.y >= midB.y;
+    var frontArc = usePlus ? arcFwd : arcBwd;
 
-    // Back top arc from iMin back to iMax so top face covers seam cleanly
     var topBack = [];
     idx = iMin;
-    var usePlus = midF.y >= midB.y;
     while (true) {
       topBack.push(top[idx]);
       if (idx === iMax) break;
       idx = usePlus ? (idx - 1 + n) % n : (idx + 1) % n;
     }
 
-    var wallPts = frontArc.concat(topBack);
-    var sideCls = o.sideClass || 'hw-face-front';
-    var topCls = o.topClass || 'hw-face-top';
-
     return (
-      '<polygon class="' + sideCls + '" points="' + fmtPts(wallPts) + '"></polygon>' +
-      '<polygon class="' + topCls + '" points="' + fmtPts(top) + '"></polygon>'
+      '<polygon class="' + (o.sideClass || 'hw-face-front') + '" points="' + fmtPts(frontArc.concat(topBack)) + '"></polygon>' +
+      '<polygon class="' + (o.topClass || 'hw-face-top') + '" points="' + fmtPts(top) + '"></polygon>'
     );
   }
 
   /* --------------------------------------------------------------------------
-   * NovaBrew S1 3D Hardware Sub-Assembly Blueprint Metadata
+   * NovaBrew S1 Sub-Assembly Blueprint Metadata (Warm Palette)
    * Aligned 1:1 with SamuiYoru33/journey-insight-demo (brewer.js)
    * ------------------------------------------------------------------------ */
   var HW_PARTS_SPEC = {
     panel: {
       nodeIdx: 0,
-      tone: 'cerulean',
+      tone: 'champagne',
       oled: '140 ml',
-      oledColor: '#9CCBFF',
+      oledColor: '#E2C9A6',
       explode: { dx: -0.14, dy: 0.05, dz: 0.78 },
       pop: { dx: -0.03, dy: 0.02, dz: 0.14 },
       phase: 0.0,
@@ -230,9 +205,9 @@
     },
     tank: {
       nodeIdx: 1,
-      tone: 'cerulean',
-      oled: 'MIN H2O',
-      oledColor: '#9CCBFF',
+      tone: 'champagne',
+      oled: '92°C',
+      oledColor: '#E8C698',
       explode: { dx: -0.04, dy: 0.52, dz: -0.06 },
       pop: { dx: 0, dy: 0.11, dz: 0 },
       phase: 1.2,
@@ -242,9 +217,9 @@
     },
     voice: {
       nodeIdx: 2,
-      tone: 'amber',
+      tone: 'copper',
       oled: 'STOP !',
-      oledColor: '#F0B684',
+      oledColor: '#E58352',
       explode: { dx: 0, dy: 0, dz: 0 },
       pop: { dx: 0, dy: 0.03, dz: 0 },
       phase: 2.4,
@@ -256,7 +231,7 @@
       nodeIdx: 3,
       tone: 'gold',
       oled: '68 g',
-      oledColor: '#E8C391',
+      oledColor: '#DFB57C',
       explode: { dx: 0.42, dy: 0.14, dz: 0.22 },
       pop: { dx: 0.09, dy: 0.05, dz: 0.04 },
       phase: 3.6,
@@ -267,8 +242,8 @@
     drawer: {
       nodeIdx: 4,
       tone: 'sage',
-      oled: 'CLEAN',
-      oledColor: '#98D9B9',
+      oled: 'CLEAN ✓',
+      oledColor: '#86B89A',
       explode: { dx: 0, dy: -0.11, dz: 0.62 },
       pop: { dx: 0, dy: -0.02, dz: 0.13 },
       phase: 4.8,
@@ -278,6 +253,24 @@
     }
   };
 
+  function getNodeTone(node, idx) {
+    if (!node) return 'champagne';
+    if (node.severity === 'P0') return 'copper';
+    if (node.severity === 'P1') return 'gold';
+    if (idx === 4) return 'sage';
+    return 'champagne';
+  }
+
+  function getToneHex(tone) {
+    if (tone === 'copper') return '#E58352';
+    if (tone === 'gold') return '#DFB57C';
+    if (tone === 'sage') return '#86B89A';
+    return '#E2C9A6';
+  }
+
+  /* --------------------------------------------------------------------------
+   * Build NovaBrew S1 Isometric SVG + Animated Journey Replay Layers
+   * ------------------------------------------------------------------------ */
   function buildHardwareSvgMarkup(nodes, esc) {
     function nodeForPart(partId, fallbackIdx) {
       for (var i = 0; i < nodes.length; i++) {
@@ -287,7 +280,7 @@
       return { node: nodes[idx] || {}, idx: idx };
     }
 
-    // 0. Isometric Floor Reference Datum
+    // 0. Isometric Floor Datum + Warm Espresso Counter Horizon (Replay Mode)
     var floorOuter = fmtPts(isoRingPts(0, 0.01, 0.16, 1.56, 1.66, 36));
     var floorInner = fmtPts(isoRingPts(0, 0.01, 0.16, 1.12, 1.20, 32));
     var crossX1 = isoProject(-1.72, 0.01, 0.16);
@@ -297,13 +290,16 @@
 
     var datumSvg =
       '<g class="ch5-hw-floor" aria-hidden="true">' +
+        '<g id="ch5-replay-counter">' +
+          '<rect class="ch5-counter-fill" x="14" y="188" width="362" height="20" rx="2"></rect>' +
+          '<line class="ch5-counter-line" x1="14" y1="188" x2="376" y2="188"></line>' +
+        '</g>' +
         '<polygon class="ch5-hw-datum" points="' + floorOuter + '"></polygon>' +
         '<polygon class="ch5-hw-datum ch5-hw-datum--dash" points="' + floorInner + '"></polygon>' +
         '<line class="ch5-hw-datum ch5-hw-datum--dash" x1="' + crossX1.x.toFixed(1) + '" y1="' + crossX1.y.toFixed(1) + '" x2="' + crossX2.x.toFixed(1) + '" y2="' + crossX2.y.toFixed(1) + '"></line>' +
         '<line class="ch5-hw-datum ch5-hw-datum--dash" x1="' + crossZ1.x.toFixed(1) + '" y1="' + crossZ1.y.toFixed(1) + '" x2="' + crossZ2.x.toFixed(1) + '" y2="' + crossZ2.y.toFixed(1) + '"></line>' +
       '</g>';
 
-    // Explosion 3D CAD dashed axis lines (updated dynamically)
     var axesSvg =
       '<g id="ch5-hw-axes" aria-hidden="true">' +
         '<line class="ch5-hw-axis" data-axis="tank" x1="0" y1="0" x2="0" y2="0"></line>' +
@@ -312,7 +308,7 @@
         '<line class="ch5-hw-axis" data-axis="drawer" x1="0" y1="0" x2="0" y2="0"></line>' +
       '</g>';
 
-    // 1. VOICE & BREW SPOUT + MAIN BREWER CHASSIS (data-part="voice", idx=2)
+    // 1. VOICE & BREW SPOUT + MAIN BREWER CHASSIS (idx=2)
     var voiceInfo = nodeForPart('voice', 2);
     var ventsSvg = '';
     for (var v = -2; v <= 2; v++) {
@@ -326,37 +322,33 @@
         speakerDotsSvg += '<circle class="hw-dot" cx="' + dp.x.toFixed(1) + '" cy="' + dp.y.toFixed(1) + '" r="1.15"></circle>';
       }
     }
-    var spoutTip = isoProject(0, 1.54, 0.80);
-    var spoutDropEnd = isoProject(0, 1.12, 0.80);
+    var spoutTip = isoProject(0, 1.56, 0.80);
+    var spoutDropEnd = isoProject(0, 1.08, 0.80);
     var spkCenter = isoProject(0.60, 3.03, -0.22);
     var p0Ring = fmtPts(isoRingPts(0, 1.60, 0.80, 0.34, 0.34, 24));
     var voiceWaveRing = fmtPts(isoRingPts(0.60, 3.06, -0.22, 0.30, 0.30, 22));
 
     var voiceSvg =
-      '<g class="ch5-hw-part" data-part="voice" data-tone="amber" data-node-idx="' + voiceInfo.idx + '" role="button" tabindex="0" aria-label="' + esc((voiceInfo.node.partLabel || '语音与出液口') + ' · ' + (voiceInfo.node.stage || '痛点')) + '">' +
-        // Structural rear tower & base plinth (subtle warm rim when voice is active)
+      '<g class="ch5-hw-part" data-part="voice" data-tone="copper" data-node-idx="' + voiceInfo.idx + '" role="button" tabindex="0" aria-label="' + esc((voiceInfo.node.partLabel || '语音与出液口') + ' · ' + (voiceInfo.node.stage || '痛点')) + '">' +
         '<g class="hw-chassis-sub">' +
           isoBox(0, 0.10, 0.14, 2.02, 0.18, 2.58) +
           isoBox(0, 1.48, -0.56, 1.98, 2.64, 1.18) +
           isoPolygon([[-0.84, 0.24, 0.04], [0.84, 0.24, 0.04], [0.84, 2.06, 0.04], [-0.84, 2.06, 0.04]], 'hw-face-right') +
           ventsSvg +
         '</g>' +
-        // Focal Active Sub-Components: Descending Brew Spout + Bronze Collar + Overhanging Voice Head
         isoCylinder(0, 1.56, 1.76, 0.80, 0.10, 0.11, 16) +
         isoCylinder(0, 1.74, 1.84, 0.80, 0.34, 0.34, 22, { sideClass: 'hw-bronze', topClass: 'hw-bronze' }) +
         isoCylinder(0, 1.84, 2.06, 0.80, 0.33, 0.33, 22) +
         isoBox(0, 2.54, 0.02, 2.04, 0.96, 2.30) +
         speakerDotsSvg +
-        // P0 Overflow & Voice-Delay Telemetry Highlight
-        '<g class="hw-p0-alert">' +
-          '<polygon points="' + p0Ring + '" fill="rgba(224,160,107,0.16)" stroke="#E0A06B" stroke-width="1.15"></polygon>' +
-          '<polygon points="' + voiceWaveRing + '" fill="rgba(224,160,107,0.12)" stroke="#E0A06B" stroke-width="0.95" stroke-dasharray="2 2"></polygon>' +
-          '<line x1="' + spoutTip.x.toFixed(1) + '" y1="' + spoutTip.y.toFixed(1) + '" x2="' + spoutDropEnd.x.toFixed(1) + '" y2="' + spoutDropEnd.y.toFixed(1) + '" stroke="#E0A06B" stroke-width="1.6" stroke-dasharray="2.5 2"></line>' +
-          '<path d="M ' + spkCenter.x.toFixed(1) + ' ' + spkCenter.y.toFixed(1) + ' Q ' + (spkCenter.x - 16).toFixed(1) + ' ' + ((spkCenter.y + spoutTip.y) * 0.5).toFixed(1) + ' ' + spoutTip.x.toFixed(1) + ' ' + (spoutTip.y - 6).toFixed(1) + '" fill="none" stroke="rgba(224,160,107,0.52)" stroke-width="0.9" stroke-dasharray="2 2.5"></path>' +
+        '<g class="hw-p0-cad-alert">' +
+          '<polygon points="' + p0Ring + '" fill="rgba(229,131,82,0.16)" stroke="#E58352" stroke-width="1.15"></polygon>' +
+          '<polygon points="' + voiceWaveRing + '" fill="rgba(229,131,82,0.12)" stroke="#E58352" stroke-width="0.95" stroke-dasharray="2 2"></polygon>' +
+          '<line x1="' + spoutTip.x.toFixed(1) + '" y1="' + spoutTip.y.toFixed(1) + '" x2="' + spoutDropEnd.x.toFixed(1) + '" y2="' + spoutDropEnd.y.toFixed(1) + '" stroke="#E58352" stroke-width="1.5" stroke-dasharray="2.5 2"></line>' +
         '</g>' +
       '</g>';
 
-    // 2. TOP WATER TANK & HINGED LID (data-part="tank", idx=1)
+    // 2. TOP WATER TANK & HINGED LID (idx=1)
     var tankInfo = nodeForPart('tank', 1);
     var tankTicksSvg = '';
     for (var tt = 0; tt < 3; tt++) {
@@ -364,8 +356,7 @@
       tankTicksSvg += isoPolyline([[0.04, ty, 0.08], [0.22, ty, 0.08]], 'hw-detail');
     }
     var tankSvg =
-      '<g class="ch5-hw-part" data-part="tank" data-tone="cerulean" data-node-idx="' + tankInfo.idx + '" role="button" tabindex="0" aria-label="' + esc((tankInfo.node.partLabel || '顶部水箱') + ' · ' + (tankInfo.node.stage || '使用')) + '">' +
-        // Translucent reservoir + internal water plane
+      '<g class="ch5-hw-part" data-part="tank" data-tone="champagne" data-node-idx="' + tankInfo.idx + '" role="button" tabindex="0" aria-label="' + esc((tankInfo.node.partLabel || '顶部水箱') + ' · ' + (tankInfo.node.stage || '使用')) + '">' +
         isoPolygon([[-0.76, 3.22, 0.04], [0.28, 3.22, 0.04], [0.28, 3.22, -0.92], [-0.76, 3.22, -0.92]], 'hw-glass') +
         isoBox(-0.24, 3.25, -0.44, 1.12, 0.44, 1.02, {
           frontClass: 'hw-glass',
@@ -373,12 +364,11 @@
           topClass: 'hw-glass'
         }) +
         tankTicksSvg +
-        // Hinged top lid + bronze knob
         isoBox(-0.24, 3.52, -0.44, 1.16, 0.08, 1.06) +
         isoCylinder(-0.24, 3.56, 3.66, -0.44, 0.11, 0.11, 16, { sideClass: 'hw-bronze', topClass: 'hw-bronze' }) +
       '</g>';
 
-    // 3. SLIDING DRIP TRAY, GRATE & BRONZE HANDLE (data-part="drawer", idx=4)
+    // 3. SLIDING DRIP TRAY, GRATE & BRONZE HANDLE (idx=4)
     var drawerInfo = nodeForPart('drawer', 4);
     var grateBarsSvg = '';
     for (var gb = -3; gb <= 3; gb++) {
@@ -390,7 +380,6 @@
         isoBox(0, 0.30, 0.80, 1.84, 0.18, 1.30) +
         isoPolygon([[-0.82, 0.40, 1.38], [0.82, 0.40, 1.38], [0.82, 0.40, 0.22], [-0.82, 0.40, 0.22]], 'hw-face-top') +
         grateBarsSvg +
-        // Bronze front pull-handle
         isoBox(0, 0.30, 1.54, 1.06, 0.10, 0.11, {
           frontClass: 'hw-bronze',
           rightClass: 'hw-bronze',
@@ -398,7 +387,7 @@
         }) +
       '</g>';
 
-    // 4. LOAD-CELL WEIGHING PROBE & GRADUATED MUG (data-part="probe", idx=3)
+    // 4. LOAD-CELL WEIGHING PROBE & GRADUATED MUG (idx=3)
     var probeInfo = nodeForPart('probe', 3);
     var mugTicksSvg = '';
     for (var mt = 0; mt < 4; mt++) {
@@ -414,30 +403,27 @@
 
     var probeSvg =
       '<g class="ch5-hw-part" data-part="probe" data-tone="gold" data-node-idx="' + probeInfo.idx + '" role="button" tabindex="0" aria-label="' + esc((probeInfo.node.partLabel || '称重与量杯') + ' · ' + (probeInfo.node.stage || '洞察')) + '">' +
-        // Circular load-cell scale ring
         isoCylinder(0, 0.42, 0.49, 0.80, 0.53, 0.53, 26, { sideClass: 'hw-glass', topClass: 'hw-face-top' }) +
         '<polygon class="hw-detail" points="' + scaleInner + '"></polygon>' +
-        // Curved mug handle on +x side
         '<path class="hw-detail" stroke-width="2.2" d="M ' + hTop.x.toFixed(1) + ' ' + hTop.y.toFixed(1) + ' C ' + hMid1.x.toFixed(1) + ' ' + hMid1.y.toFixed(1) + ', ' + hMid2.x.toFixed(1) + ' ' + hMid2.y.toFixed(1) + ', ' + hBot.x.toFixed(1) + ' ' + hBot.y.toFixed(1) + '"></path>' +
-        // Tapered translucent graduated mug + coffee meniscus + bronze ticks
         isoCylinder(0, 0.50, 1.28, 0.80, 0.35, 0.41, 26, { sideClass: 'hw-glass', topClass: 'hw-face-top' }) +
-        '<polygon points="' + coffeeTop + '" fill="rgba(224,160,107,0.28)" stroke="rgba(224,160,107,0.65)" stroke-width="0.8"></polygon>' +
+        '<polygon points="' + coffeeTop + '" fill="rgba(229,131,82,0.34)" stroke="rgba(229,158,108,0.75)" stroke-width="0.8"></polygon>' +
         mugTicksSvg +
       '</g>';
 
-    // 5. FRONT OLED CONTROL PANEL & BRONZE ROTARY DIAL (data-part="panel", idx=0)
+    // 5. FRONT OLED CONTROL PANEL & BRONZE ROTARY DIAL (idx=0)
     var panelInfo = nodeForPart('panel', 0);
-    var oledQuad = [
-      isoProject(-0.72, 2.34, 1.31),
-      isoProject(0.06, 2.34, 1.31),
-      isoProject(0.06, 2.74, 1.31),
-      isoProject(-0.72, 2.74, 1.31)
-    ];
-    var oledCenter = isoProject(-0.33, 2.53, 1.32);
+    var oledBL = isoProject(-0.72, 2.34, 1.31);
+    var oledBR = isoProject(0.06, 2.34, 1.31);
+    var oledTR = isoProject(0.06, 2.74, 1.31);
+    var oledTL = isoProject(-0.72, 2.74, 1.31);
+    var oledCenter = isoProject(-0.33, 2.57, 1.32);
     var oledBar1 = isoProject(-0.62, 2.41, 1.32);
     var oledBar2 = isoProject(-0.04, 2.41, 1.32);
+    var oledMatrix = 'translate(' + oledCenter.x.toFixed(1) + ' ' + oledCenter.y.toFixed(1) + ') matrix(' +
+      COS_A.toFixed(3) + ' ' + (SIN_A * SIN_E).toFixed(3) + ' 0 ' + COS_E.toFixed(3) + ' 0 0)';
 
-    // Protruding front rotary dial along +z
+    var dialCenter = isoProject(0.48, 2.54, 1.41);
     var dialBack = fmtPts(isoRingPts(0.48, 2.54, 1.31, 0.19, 0.02, 20));
     var dialFrontPts = [];
     for (var di = 0; di < 22; di++) {
@@ -448,17 +434,110 @@
     var dialTick2 = isoProject(0.48, 2.72, 1.42);
 
     var panelSvg =
-      '<g class="ch5-hw-part" data-part="panel" data-tone="cerulean" data-node-idx="' + panelInfo.idx + '" role="button" tabindex="0" aria-label="' + esc((panelInfo.node.partLabel || '前置面板') + ' · ' + (panelInfo.node.stage || '触达')) + '">' +
+      '<g class="ch5-hw-part" data-part="panel" data-tone="champagne" data-node-idx="' + panelInfo.idx + '" role="button" tabindex="0" aria-label="' + esc((panelInfo.node.partLabel || '前置面板') + ' · ' + (panelInfo.node.stage || '触达')) + '">' +
         isoBox(0, 2.54, 1.24, 1.76, 0.66, 0.12) +
-        '<polygon class="hw-oled-screen" points="' + fmtPts(oledQuad) + '"></polygon>' +
-        '<line x1="' + oledBar1.x.toFixed(1) + '" y1="' + oledBar1.y.toFixed(1) + '" x2="' + oledBar2.x.toFixed(1) + '" y2="' + oledBar2.y.toFixed(1) + '" stroke="#E0A06B" stroke-width="1.1"></line>' +
-        '<text id="ch5-oled-text" class="hw-oled-text" x="' + oledCenter.x.toFixed(1) + '" y="' + (oledCenter.y + 2).toFixed(1) + '" text-anchor="middle">STOP !</text>' +
+        '<polygon class="hw-oled-screen" points="' + fmtPts([oledBL, oledBR, oledTR, oledTL]) + '"></polygon>' +
+        '<line id="ch5-oled-accent-bar" x1="' + oledBar1.x.toFixed(1) + '" y1="' + oledBar1.y.toFixed(1) + '" x2="' + oledBar2.x.toFixed(1) + '" y2="' + oledBar2.y.toFixed(1) + '" stroke="#E58352" stroke-width="1.15"></line>' +
+        '<text id="ch5-oled-text" class="hw-oled-text" transform="' + oledMatrix + '" text-anchor="middle" dominant-baseline="middle">STOP !</text>' +
         '<polygon class="hw-bronze" points="' + dialBack + '"></polygon>' +
         '<polygon class="hw-bronze" points="' + fmtPts(dialFrontPts) + '"></polygon>' +
-        '<line x1="' + dialTick1.x.toFixed(1) + '" y1="' + dialTick1.y.toFixed(1) + '" x2="' + dialTick2.x.toFixed(1) + '" y2="' + dialTick2.y.toFixed(1) + '" stroke="#F4F7FC" stroke-width="1.2" stroke-linecap="round"></line>' +
+        '<line x1="' + dialTick1.x.toFixed(1) + '" y1="' + dialTick1.y.toFixed(1) + '" x2="' + dialTick2.x.toFixed(1) + '" y2="' + dialTick2.y.toFixed(1) + '" stroke="#F7F3EC" stroke-width="1.2" stroke-linecap="round"></line>' +
       '</g>';
 
-    // 6. Architectural CAD Elbow Leader & Callout Plate (right side x=244..382)
+    // 6. Living Animated Scenario Overlay Layer (情境回放 Mode)
+    var mugTopCenter = isoProject(0, 1.12, 0.80);
+    var mugBaseCenter = isoProject(0, 0.49, 0.80);
+    var tankFrontCenter = isoProject(-0.24, 3.24, 0.08);
+    var trayCenter = isoProject(0, 0.40, 0.90);
+
+    // Stage 01: Boot scan line + dial touch pulse
+    var scanLine =
+      '<line id="ch5-anim-scan" x1="' + oledBL.x.toFixed(1) + '" y1="' + oledBL.y.toFixed(1) + '" x2="' + oledTL.x.toFixed(1) + '" y2="' + oledTL.y.toFixed(1) + '" stroke="#E2C9A6" stroke-width="1.4" stroke-opacity="0.85"></line>' +
+      '<ellipse id="ch5-anim-dial-r1" cx="' + dialCenter.x.toFixed(1) + '" cy="' + dialCenter.y.toFixed(1) + '" rx="9" ry="9" fill="none" stroke="#E2C9A6" stroke-width="1.1"></ellipse>' +
+      '<ellipse id="ch5-anim-dial-r2" cx="' + dialCenter.x.toFixed(1) + '" cy="' + dialCenter.y.toFixed(1) + '" rx="14" ry="14" fill="none" stroke="#E2C9A6" stroke-width="0.85"></ellipse>';
+
+    // Stage 02: Water level shimmer in tank + rising warm steam curls
+    var wPlane = fmtPts([
+      isoProject(-0.74, 3.21, 0.04),
+      isoProject(0.28, 3.21, 0.04),
+      isoProject(0.28, 3.21, -0.92),
+      isoProject(-0.74, 3.21, -0.92)
+    ]);
+    var minTick1 = isoProject(0.02, 3.12, 0.09);
+    var minTick2 = isoProject(0.28, 3.12, 0.09);
+    var sceneUseSvg =
+      '<g class="ch5-replay-scene" data-scene-idx="1">' +
+        '<polygon id="ch5-anim-water" points="' + wPlane + '" fill="rgba(226,201,166,0.22)" stroke="#E2C9A6" stroke-width="0.9"></polygon>' +
+        '<line x1="' + minTick1.x.toFixed(1) + '" y1="' + minTick1.y.toFixed(1) + '" x2="' + minTick2.x.toFixed(1) + '" y2="' + minTick2.y.toFixed(1) + '" stroke="#E58352" stroke-width="1.45"></line>' +
+        '<line x1="' + (minTick2.x + 1).toFixed(1) + '" y1="' + minTick2.y.toFixed(1) + '" x2="' + (tankFrontCenter.x + 42).toFixed(1) + '" y2="' + (tankFrontCenter.y - 14).toFixed(1) + '" stroke="rgba(226,201,166,0.45)" stroke-width="0.85" stroke-dasharray="2 2"></line>' +
+        '<text class="ch5-replay-subtag" x="' + (tankFrontCenter.x + 45).toFixed(1) + '" y="' + (tankFrontCenter.y - 12).toFixed(1) + '">MIN ↓</text>' +
+        '<path id="ch5-anim-steam-a" d="" fill="none" stroke="rgba(226,201,166,0.58)" stroke-width="1.2" stroke-linecap="round"></path>' +
+        '<path id="ch5-anim-steam-b" d="" fill="none" stroke="rgba(226,201,166,0.42)" stroke-width="1.0" stroke-linecap="round"></path>' +
+      '</g>';
+
+    // Stage 03 (Default Hero Frame): Voice acoustic waveform + pouring espresso stream + overflow ripples!
+    var waveOriginX = spkCenter.x + 12;
+    var waveOriginY = spkCenter.y - 14;
+    var voiceBarsSvg = '';
+    for (var wb = 0; wb < 5; wb++) {
+      voiceBarsSvg +=
+        '<rect class="ch5-voice-bar" data-bar="' + wb + '" x="' + (waveOriginX + wb * 4.4).toFixed(1) + '" y="' + (waveOriginY - 4).toFixed(1) + '" width="2.4" height="8" rx="1.2" fill="#E58352"></rect>';
+    }
+    var scenePainSvg =
+      '<g class="ch5-replay-scene is-active" data-scene-idx="2">' +
+        // Voice waveform + speech cue beside speaker grille
+        '<g id="ch5-anim-voice">' +
+          '<line x1="' + spkCenter.x.toFixed(1) + '" y1="' + spkCenter.y.toFixed(1) + '" x2="' + (waveOriginX - 2).toFixed(1) + '" y2="' + (waveOriginY + 4).toFixed(1) + '" stroke="rgba(229,131,82,0.45)" stroke-width="0.9" stroke-dasharray="2 2"></line>' +
+          voiceBarsSvg +
+          '<text class="ch5-replay-tag" x="' + (waveOriginX + 26).toFixed(1) + '" y="' + (waveOriginY + 2).toFixed(1) + '">"Stop..."</text>' +
+        '</g>' +
+        // Continuous animated espresso pour stream
+        '<line x1="' + spoutTip.x.toFixed(1) + '" y1="' + spoutTip.y.toFixed(1) + '" x2="' + spoutDropEnd.x.toFixed(1) + '" y2="' + spoutDropEnd.y.toFixed(1) + '" stroke="rgba(229,131,82,0.38)" stroke-width="4.2" stroke-linecap="round"></line>' +
+        '<line x1="' + spoutTip.x.toFixed(1) + '" y1="' + spoutTip.y.toFixed(1) + '" x2="' + spoutDropEnd.x.toFixed(1) + '" y2="' + spoutDropEnd.y.toFixed(1) + '" stroke="#E58352" stroke-width="2.1" stroke-linecap="round"></line>' +
+        '<line id="ch5-anim-pour" x1="' + spoutTip.x.toFixed(1) + '" y1="' + spoutTip.y.toFixed(1) + '" x2="' + spoutDropEnd.x.toFixed(1) + '" y2="' + spoutDropEnd.y.toFixed(1) + '" stroke="#F9DCC6" stroke-width="1.25" stroke-dasharray="3 5" stroke-linecap="round"></line>' +
+        // Expanding concentric overflow ripple rings on coffee meniscus
+        '<ellipse id="ch5-anim-rip-1" cx="' + mugTopCenter.x.toFixed(1) + '" cy="' + (mugTopCenter.y - 1).toFixed(1) + '" rx="6" ry="2.8" fill="none" stroke="#E58352" stroke-width="1.15"></ellipse>' +
+        '<ellipse id="ch5-anim-rip-2" cx="' + mugTopCenter.x.toFixed(1) + '" cy="' + (mugTopCenter.y - 1).toFixed(1) + '" rx="12" ry="5.5" fill="none" stroke="#F4A980" stroke-width="0.9"></ellipse>' +
+        // Tiny rim splash droplets
+        '<circle id="ch5-anim-drop-l" cx="' + (mugTopCenter.x - 10).toFixed(1) + '" cy="' + (mugTopCenter.y - 4).toFixed(1) + '" r="1.4" fill="#E58352"></circle>' +
+        '<circle id="ch5-anim-drop-r" cx="' + (mugTopCenter.x + 11).toFixed(1) + '" cy="' + (mugTopCenter.y - 3).toFixed(1) + '" r="1.2" fill="#F4A980"></circle>' +
+      '</g>';
+
+    // Stage 04: Load-cell calibration reticle + 68g bar beneath cup
+    var sceneInsightSvg =
+      '<g class="ch5-replay-scene" data-scene-idx="3">' +
+        '<ellipse id="ch5-anim-scale-r1" cx="' + mugBaseCenter.x.toFixed(1) + '" cy="' + mugBaseCenter.y.toFixed(1) + '" rx="22" ry="9.5" fill="none" stroke="#DFB57C" stroke-width="1.05" stroke-dasharray="4 3"></ellipse>' +
+        '<ellipse id="ch5-anim-scale-r2" cx="' + mugBaseCenter.x.toFixed(1) + '" cy="' + mugBaseCenter.y.toFixed(1) + '" rx="27" ry="12" fill="none" stroke="rgba(223,181,124,0.48)" stroke-width="0.85"></ellipse>' +
+        '<g transform="translate(' + (mugBaseCenter.x - 28).toFixed(1) + ' ' + (mugBaseCenter.y + 18).toFixed(1) + ')">' +
+          '<rect x="-4" y="-3" width="64" height="20" rx="3" fill="#141014" stroke="rgba(223,181,124,0.34)" stroke-width="0.8"></rect>' +
+          '<rect x="2" y="1" width="52" height="3.5" rx="1.75" fill="rgba(236,222,204,0.16)"></rect>' +
+          '<rect id="ch5-anim-tare-bar" x="2" y="1" width="36" height="3.5" rx="1.75" fill="#DFB57C"></rect>' +
+          '<text class="ch5-replay-tag" x="28" y="13.5" text-anchor="middle" style="fill:#DFB57C;">TARE? 68 g</text>' +
+        '</g>' +
+      '</g>';
+
+    // Stage 05: Tray lift-out alignment + calm eucalyptus sage wisps
+    var sceneIterateSvg =
+      '<g class="ch5-replay-scene" data-scene-idx="4">' +
+        '<path id="ch5-anim-sage-a" d="" fill="none" stroke="rgba(134,184,154,0.62)" stroke-width="1.2" stroke-linecap="round"></path>' +
+        '<path id="ch5-anim-sage-b" d="" fill="none" stroke="rgba(134,184,154,0.44)" stroke-width="1.0" stroke-linecap="round"></path>' +
+        '<ellipse id="ch5-anim-clean-ring" cx="' + trayCenter.x.toFixed(1) + '" cy="' + trayCenter.y.toFixed(1) + '" rx="20" ry="8" fill="none" stroke="#86B89A" stroke-width="1.15"></ellipse>' +
+        '<g transform="translate(' + (trayCenter.x - 16).toFixed(1) + ' ' + (trayCenter.y + 18).toFixed(1) + ')">' +
+          '<rect x="0" y="0" width="46" height="14" rx="2.5" fill="#141014" stroke="rgba(134,184,154,0.42)" stroke-width="0.8"></rect>' +
+          '<text class="ch5-replay-tag" x="23" y="9.8" text-anchor="middle" style="fill:#86B89A;">✓ RINSE</text>' +
+        '</g>' +
+      '</g>';
+
+    var replayLayerSvg =
+      '<g class="ch5-replay-layer" id="ch5-replay-layer" aria-hidden="true">' +
+        '<g class="ch5-replay-scene" data-scene-idx="0">' + scanLine + '</g>' +
+        sceneUseSvg +
+        scenePainSvg +
+        sceneInsightSvg +
+        sceneIterateSvg +
+      '</g>';
+
+    // 7. Architectural CAD Elbow Leader & Callout Plate (right side x=244..382)
     var calloutSvg =
       '<g class="ch5-hw-callout" id="ch5-hw-callout" aria-hidden="true">' +
         '<polyline class="ch5-leader-line" id="ch5-leader-line" points="140,120 228,120 244,120"></polyline>' +
@@ -473,7 +552,7 @@
         '</g>' +
       '</g>';
 
-    return datumSvg + axesSvg + voiceSvg + tankSvg + drawerSvg + probeSvg + panelSvg + calloutSvg;
+    return datumSvg + axesSvg + voiceSvg + tankSvg + drawerSvg + probeSvg + panelSvg + replayLayerSvg + calloutSvg;
   }
 
   /* --------------------------------------------------------------------------
@@ -482,6 +561,7 @@
   var c5Data = null;
   var moduleCtx = null;
   var stageEl = null;
+  var hwStageEl = null;
   var ch5NodesData = [];
 
   // Dual-scoring state ('all' | 'direct')
@@ -490,6 +570,14 @@
   var ghostScores = [];
   var morphTween = null;
   var morphRafId = null;
+
+  // View mode ('replay' default | 'explode') & live Playback state
+  var viewMode = 'replay';
+  var isPlaying = false;
+  var playRafId = null;
+  var playStartTime = 0;
+  var playBaseStage = 2;
+  var playLastTick = 0;
 
   // Curve DOM refs
   var ch5Points = [];
@@ -512,17 +600,22 @@
   var ch5ScrubScores = [];
   var ch5ModeBtns = [];
 
-  // 3D Hardware Schematic state & refs
-  var isExploded = true;
-  var explodeUserFactor = 1.0;
+  // Hardware & Replay refs
+  var explodeUserFactor = 0.0;
   var explodeScrollFactor = 1.0;
   var explodeTween = null;
   var explodeRafId = null;
-  var ch5ExplodeBtn = null;
-  var ch5ExplodeLabel = null;
+  var ch5ViewBtns = [];
+  var ch5PlayBtn = null;
+  var ch5PlayIcon = null;
+  var ch5PlayLabel = null;
   var ch5HwPartEls = {};
   var ch5HwAxisEls = {};
+  var ch5CounterEl = null;
+  var ch5ReplayLayerEl = null;
+  var ch5ReplayScenes = [];
   var ch5OledTextEl = null;
+  var ch5OledAccentBar = null;
   var ch5LeaderLine = null;
   var ch5LeaderRing = null;
   var ch5LeaderDot = null;
@@ -530,6 +623,9 @@
   var ch5CalloutSev = null;
   var ch5CalloutPart = null;
   var ch5CalloutMeta = null;
+
+  // Replay animation element refs
+  var animRefs = {};
 
   // Docked Field Evidence Dossier refs
   var ch5CardStage = null;
@@ -554,22 +650,20 @@
   var lastAmbientTime = 0;
   var lastDetSig = '';
 
-  /* --------------------------------------------------------------------------
-   * Score & Tone Helpers
-   * ------------------------------------------------------------------------ */
-  function getNodeTone(node, idx) {
-    if (!node) return 'cerulean';
-    if (node.severity === 'P0') return 'amber';
-    if (node.severity === 'P1') return 'gold';
-    if (idx === 4) return 'sage';
-    return 'cerulean';
-  }
+  // Cached screen coords for replay animations
+  var OLED_SCAN_BL = isoProject(-0.70, 2.35, 1.32);
+  var OLED_SCAN_BR = isoProject(0.04, 2.35, 1.32);
+  var OLED_SCAN_TL = isoProject(-0.70, 2.73, 1.32);
+  var OLED_SCAN_TR = isoProject(0.04, 2.73, 1.32);
+  var MUG_TOP_PT = isoProject(0, 1.12, 0.80);
+  var TRAY_PT = isoProject(0, 0.40, 0.90);
+  var SPK_PT = isoProject(0.60, 3.03, -0.22);
 
-  function getToneHex(tone) {
-    if (tone === 'amber') return '#E0A06B';
-    if (tone === 'gold') return '#E2B47E';
-    if (tone === 'sage') return '#7CC7A4';
-    return '#7AB8FF';
+  /* --------------------------------------------------------------------------
+   * Score & Helpers
+   * ------------------------------------------------------------------------ */
+  function nowMs() {
+    return global.performance && global.performance.now ? global.performance.now() : Date.now();
   }
 
   function getPrimaryScoreForMode(node, mode) {
@@ -607,19 +701,11 @@
     var buildCatmullRomPath = (moduleCtx && moduleCtx.buildCatmullRomPath) || fallbackBuildCatmullRomPath;
 
     ch5Points = primaryArr.map(function (sc, idx) {
-      return {
-        x: nodeIndexToX(idx),
-        y: scoreToY(sc),
-        score: sc
-      };
+      return { x: nodeIndexToX(idx), y: scoreToY(sc), score: sc };
     });
 
     var altPts = altArr.map(function (sc, idx) {
-      return {
-        x: nodeIndexToX(idx),
-        y: scoreToY(sc),
-        score: sc
-      };
+      return { x: nodeIndexToX(idx), y: scoreToY(sc), score: sc };
     });
 
     var splineD = buildCatmullRomPath(ch5Points);
@@ -627,15 +713,8 @@
     var areaD =
       splineD && ch5Points.length
         ? splineD +
-          ' L ' +
-          ch5Points[ch5Points.length - 1].x.toFixed(1) +
-          ' ' +
-          Y_BOTTOM +
-          ' L ' +
-          ch5Points[0].x.toFixed(1) +
-          ' ' +
-          Y_BOTTOM +
-          ' Z'
+          ' L ' + ch5Points[ch5Points.length - 1].x.toFixed(1) + ' ' + Y_BOTTOM +
+          ' L ' + ch5Points[0].x.toFixed(1) + ' ' + Y_BOTTOM + ' Z'
         : '';
 
     if (ch5SplinePath) {
@@ -686,15 +765,161 @@
         ch5NodePills[i].classList.toggle('ch5-node-pill--below', placeBelow);
         ch5NodePills[i].classList.toggle('ch5-node-pill--above', !placeBelow);
       }
-      if (ch5NodePillScores[i]) {
-        ch5NodePillScores[i].textContent = String(rounded);
-      }
-      if (ch5ScrubScores[i]) {
-        ch5ScrubScores[i].textContent = String(rounded);
-      }
+      if (ch5NodePillScores[i]) ch5NodePillScores[i].textContent = String(rounded);
+      if (ch5ScrubScores[i]) ch5ScrubScores[i].textContent = String(rounded);
     }
 
     syncActiveReadoutsOnly();
+  }
+
+  /* --------------------------------------------------------------------------
+   * Living Scenario Micro-Animations (60fps & Deterministic)
+   * ------------------------------------------------------------------------ */
+  function updateReplayAnimations(amb) {
+    if (!ch5ReplayLayerEl) return;
+
+    var replayVisibility = fallbackClamp(1 - explodeUserFactor * 1.4, 0, 1);
+    ch5ReplayLayerEl.style.opacity = replayVisibility.toFixed(2);
+    if (ch5CounterEl) {
+      ch5CounterEl.style.opacity = fallbackClamp(1 - explodeUserFactor * 1.15, 0, 1).toFixed(2);
+    }
+
+    // Toggle active scene visibility
+    for (var s = 0; s < ch5ReplayScenes.length; s++) {
+      var idxAttr = parseInt(ch5ReplayScenes[s].getAttribute('data-scene-idx'), 10);
+      ch5ReplayScenes[s].classList.toggle('is-active', idxAttr === ch5ActiveNode);
+    }
+
+    if (replayVisibility <= 0.02) return;
+
+    // 01 触达: OLED scan line + dial touch pulse
+    if (ch5ActiveNode === 0) {
+      if (animRefs.scan) {
+        var su = (Math.sin(amb * 2.1) + 1) * 0.5;
+        var sx1 = OLED_SCAN_BL.x + (OLED_SCAN_BR.x - OLED_SCAN_BL.x) * su;
+        var sy1 = OLED_SCAN_BL.y + (OLED_SCAN_BR.y - OLED_SCAN_BL.y) * su;
+        var sx2 = OLED_SCAN_TL.x + (OLED_SCAN_TR.x - OLED_SCAN_TL.x) * su;
+        var sy2 = OLED_SCAN_TL.y + (OLED_SCAN_TR.y - OLED_SCAN_TL.y) * su;
+        animRefs.scan.setAttribute('x1', sx1.toFixed(1));
+        animRefs.scan.setAttribute('y1', sy1.toFixed(1));
+        animRefs.scan.setAttribute('x2', sx2.toFixed(1));
+        animRefs.scan.setAttribute('y2', sy2.toFixed(1));
+      }
+      var dp1 = (amb * 0.8) % 1;
+      var dp2 = (amb * 0.8 + 0.5) % 1;
+      if (animRefs.dialR1) {
+        animRefs.dialR1.setAttribute('rx', (7 + dp1 * 11).toFixed(1));
+        animRefs.dialR1.setAttribute('ry', (7 + dp1 * 11).toFixed(1));
+        animRefs.dialR1.setAttribute('stroke-opacity', (0.75 * (1 - dp1)).toFixed(2));
+      }
+      if (animRefs.dialR2) {
+        animRefs.dialR2.setAttribute('rx', (7 + dp2 * 11).toFixed(1));
+        animRefs.dialR2.setAttribute('ry', (7 + dp2 * 11).toFixed(1));
+        animRefs.dialR2.setAttribute('stroke-opacity', (0.55 * (1 - dp2)).toFixed(2));
+      }
+    }
+
+    // 02 使用: Tank shimmer + rising warm steam curls
+    if (ch5ActiveNode === 1) {
+      if (animRefs.water) {
+        var wa = 0.16 + 0.12 * ((Math.sin(amb * 2.4) + 1) * 0.5);
+        animRefs.water.setAttribute('fill', 'rgba(226,201,166,' + wa.toFixed(2) + ')');
+      }
+      var stOffA = Math.sin(amb * 2.0) * 2.5;
+      var stOffB = Math.cos(amb * 1.7 + 1.1) * 2.2;
+      if (animRefs.steamA) {
+        animRefs.steamA.setAttribute('d',
+          'M ' + (MUG_TOP_PT.x - 4).toFixed(1) + ' ' + (MUG_TOP_PT.y - 6).toFixed(1) +
+          ' Q ' + (MUG_TOP_PT.x - 8 + stOffA).toFixed(1) + ' ' + (MUG_TOP_PT.y - 16).toFixed(1) +
+          ' ' + (MUG_TOP_PT.x - 3 - stOffA * 0.5).toFixed(1) + ' ' + (MUG_TOP_PT.y - 26).toFixed(1));
+      }
+      if (animRefs.steamB) {
+        animRefs.steamB.setAttribute('d',
+          'M ' + (MUG_TOP_PT.x + 5).toFixed(1) + ' ' + (MUG_TOP_PT.y - 7).toFixed(1) +
+          ' Q ' + (MUG_TOP_PT.x + 9 + stOffB).toFixed(1) + ' ' + (MUG_TOP_PT.y - 18).toFixed(1) +
+          ' ' + (MUG_TOP_PT.x + 4 - stOffB * 0.5).toFixed(1) + ' ' + (MUG_TOP_PT.y - 29).toFixed(1));
+      }
+    }
+
+    // 03 痛点 (Default Hero): Voice waveform + pouring espresso stream + overflow ripples
+    if (ch5ActiveNode === 2) {
+      var waveBaseY = SPK_PT.y - 14;
+      for (var bi = 0; bi < animRefs.voiceBars.length; bi++) {
+        var bar = animRefs.voiceBars[bi];
+        var amp = 0.35 + 0.65 * Math.abs(Math.sin(amb * 5.2 + bi * 0.95));
+        var bh = 3.5 + amp * 10.5;
+        bar.setAttribute('height', bh.toFixed(1));
+        bar.setAttribute('y', (waveBaseY - bh * 0.5).toFixed(1));
+      }
+      if (animRefs.pour) {
+        var dashOff = -((amb * 24) % 8);
+        animRefs.pour.setAttribute('stroke-dashoffset', dashOff.toFixed(2));
+      }
+      var r1 = (amb * 0.95) % 1;
+      var r2 = (amb * 0.95 + 0.5) % 1;
+      if (animRefs.rip1) {
+        animRefs.rip1.setAttribute('rx', (3.5 + r1 * 12).toFixed(1));
+        animRefs.rip1.setAttribute('ry', (1.6 + r1 * 5.4).toFixed(1));
+        animRefs.rip1.setAttribute('stroke-opacity', (0.9 * (1 - r1)).toFixed(2));
+      }
+      if (animRefs.rip2) {
+        animRefs.rip2.setAttribute('rx', (3.5 + r2 * 12).toFixed(1));
+        animRefs.rip2.setAttribute('ry', (1.6 + r2 * 5.4).toFixed(1));
+        animRefs.rip2.setAttribute('stroke-opacity', (0.72 * (1 - r2)).toFixed(2));
+      }
+      if (animRefs.dropL) {
+        var dl = (amb * 1.4) % 1;
+        animRefs.dropL.setAttribute('cy', (MUG_TOP_PT.y - 3 - Math.sin(dl * Math.PI) * 5.5).toFixed(1));
+        animRefs.dropL.setAttribute('cx', (MUG_TOP_PT.x - 8 - dl * 4).toFixed(1));
+        animRefs.dropL.setAttribute('opacity', (1 - dl * 0.7).toFixed(2));
+      }
+      if (animRefs.dropR) {
+        var dr = (amb * 1.4 + 0.5) % 1;
+        animRefs.dropR.setAttribute('cy', (MUG_TOP_PT.y - 2 - Math.sin(dr * Math.PI) * 4.8).toFixed(1));
+        animRefs.dropR.setAttribute('cx', (MUG_TOP_PT.x + 8 + dr * 4).toFixed(1));
+        animRefs.dropR.setAttribute('opacity', (1 - dr * 0.7).toFixed(2));
+      }
+    }
+
+    // 04 洞察: Calibration reticle + animated 68g bar
+    if (ch5ActiveNode === 3) {
+      var sp = (Math.sin(amb * 2.4) + 1) * 0.5;
+      if (animRefs.scaleR1) {
+        animRefs.scaleR1.setAttribute('stroke-dashoffset', (-(amb * 10)).toFixed(1));
+      }
+      if (animRefs.scaleR2) {
+        animRefs.scaleR2.setAttribute('rx', (24 + sp * 6).toFixed(1));
+        animRefs.scaleR2.setAttribute('ry', (10.5 + sp * 2.8).toFixed(1));
+        animRefs.scaleR2.setAttribute('stroke-opacity', (0.65 - sp * 0.35).toFixed(2));
+      }
+      if (animRefs.tareBar) {
+        animRefs.tareBar.setAttribute('width', (32 + sp * 6).toFixed(1));
+      }
+    }
+
+    // 05 迭代: Calm sage steam + clean tray ring
+    if (ch5ActiveNode === 4) {
+      var sgOffA = Math.sin(amb * 1.6) * 2.2;
+      var sgOffB = Math.cos(amb * 1.4 + 0.9) * 2.0;
+      if (animRefs.sageA) {
+        animRefs.sageA.setAttribute('d',
+          'M ' + (MUG_TOP_PT.x - 3).toFixed(1) + ' ' + (MUG_TOP_PT.y - 6).toFixed(1) +
+          ' Q ' + (MUG_TOP_PT.x - 7 + sgOffA).toFixed(1) + ' ' + (MUG_TOP_PT.y - 16).toFixed(1) +
+          ' ' + (MUG_TOP_PT.x - 2 - sgOffA * 0.4).toFixed(1) + ' ' + (MUG_TOP_PT.y - 25).toFixed(1));
+      }
+      if (animRefs.sageB) {
+        animRefs.sageB.setAttribute('d',
+          'M ' + (MUG_TOP_PT.x + 6).toFixed(1) + ' ' + (MUG_TOP_PT.y - 7).toFixed(1) +
+          ' Q ' + (MUG_TOP_PT.x + 10 + sgOffB).toFixed(1) + ' ' + (MUG_TOP_PT.y - 17).toFixed(1) +
+          ' ' + (MUG_TOP_PT.x + 5 - sgOffB * 0.4).toFixed(1) + ' ' + (MUG_TOP_PT.y - 27).toFixed(1));
+      }
+      if (animRefs.cleanRing) {
+        var cr = (amb * 0.6) % 1;
+        animRefs.cleanRing.setAttribute('rx', (14 + cr * 15).toFixed(1));
+        animRefs.cleanRing.setAttribute('ry', (5.5 + cr * 6).toFixed(1));
+        animRefs.cleanRing.setAttribute('stroke-opacity', (0.72 * (1 - cr)).toFixed(2));
+      }
+    }
   }
 
   /* --------------------------------------------------------------------------
@@ -717,19 +942,19 @@
       var isAct = pid === activePartId;
       gEl.classList.toggle('is-active', isAct);
 
-      var popAmt = isAct ? 1 : 0;
-      var dx3 = spec.explode.dx * effExplode + spec.pop.dx * popAmt;
-      var dy3 = spec.explode.dy * effExplode + spec.pop.dy * popAmt;
-      var dz3 = spec.explode.dz * effExplode + spec.pop.dz * popAmt;
+      // Subtle pop-out only in explode mode (keeps assembled replay crisp & locked together!)
+      var popAmt = isAct && effExplode > 0.08 ? 1 : 0;
+      var dx3 = spec.explode.dx * effExplode + spec.pop.dx * popAmt * effExplode;
+      var dy3 = spec.explode.dy * effExplode + spec.pop.dy * popAmt * effExplode;
+      var dz3 = spec.explode.dz * effExplode + spec.pop.dz * popAmt * effExplode;
 
       var shift = isoDelta(dx3, dy3, dz3);
-      var breathY = Math.sin(amb * 1.65 + spec.phase) * (0.45 + 1.15 * effExplode);
+      var breathY = effExplode > 0.04 ? Math.sin(amb * 1.65 + spec.phase) * (1.25 * effExplode) : 0;
       var tx = shift.x;
       var ty = shift.y + breathY;
 
       gEl.setAttribute('transform', 'translate(' + tx.toFixed(2) + ' ' + ty.toFixed(2) + ')');
 
-      // Update 3D explosion dashed axis line if present
       var axisEl = ch5HwAxisEls[pid];
       if (axisEl && spec.axisFrom && spec.axisTo) {
         if (effExplode < 0.04) {
@@ -745,12 +970,11 @@
         }
       }
 
-      // Position CAD Elbow Leader anchored to the active 3D sub-assembly
       if (isAct && ch5LeaderLine && ch5LeaderRing && ch5LeaderDot && ch5CalloutCard) {
         var baseAnchor = isoProject(spec.anchor[0], spec.anchor[1], spec.anchor[2]);
         var ax = baseAnchor.x + tx;
         var ay = baseAnchor.y + ty;
-        var boxCenterY = clamp(ay, 58, 176);
+        var boxCenterY = clamp(ay, 58, 152);
 
         ch5LeaderLine.setAttribute(
           'points',
@@ -765,10 +989,12 @@
         ch5CalloutCard.setAttribute('transform', 'translate(244 ' + (boxCenterY - 25).toFixed(1) + ')');
       }
     }
+
+    updateReplayAnimations(amb);
   }
 
   /* --------------------------------------------------------------------------
-   * Sync Active Node Score & Hardware Readouts
+   * Sync Active Node Readouts
    * ------------------------------------------------------------------------ */
   function syncActiveReadoutsOnly() {
     if (!ch5NodesData.length) return;
@@ -783,20 +1009,11 @@
     if (ch5CardScore) ch5CardScore.textContent = dispScore + ' / 100';
     if (ch5CardScoreFill) ch5CardScoreFill.style.width = clamp(dispScore, 0, 100) + '%';
 
-    if (ch5CalloutSev) {
-      ch5CalloutSev.textContent = node.severityLabel || (node.severity + ' · ' + node.stage);
-    }
-    if (ch5CalloutPart) {
-      ch5CalloutPart.textContent = node.partLabel || 'NovaBrew S1';
-    }
-    if (ch5CalloutMeta) {
-      ch5CalloutMeta.textContent = 'STAGE ' + node.step + ' · ' + modeLabel + ' ' + dispScore;
-    }
+    if (ch5CalloutSev) ch5CalloutSev.textContent = node.severityLabel || (node.severity + ' · ' + node.stage);
+    if (ch5CalloutPart) ch5CalloutPart.textContent = node.partLabel || 'NovaBrew S1';
+    if (ch5CalloutMeta) ch5CalloutMeta.textContent = 'STAGE ' + node.step + ' · ' + modeLabel + ' ' + dispScore;
   }
 
-  /* --------------------------------------------------------------------------
-   * Set Active Journey Stage & Bidirectionally Sync Curve + Hardware + Dossier
-   * ------------------------------------------------------------------------ */
   function setActiveNode(index) {
     if (!ch5NodesData.length) return;
     ch5ActiveNode = ((index % ch5NodesData.length) + ch5NodesData.length) % ch5NodesData.length;
@@ -831,23 +1048,24 @@
       ch5GuideLine.setAttribute('x1', pt.x.toFixed(1));
       ch5GuideLine.setAttribute('x2', pt.x.toFixed(1));
       ch5GuideLine.style.stroke =
-        tone === 'amber'
-          ? 'rgba(224, 160, 107, 0.46)'
+        tone === 'copper'
+          ? 'rgba(229, 131, 82, 0.48)'
           : tone === 'gold'
-            ? 'rgba(226, 180, 126, 0.40)'
+            ? 'rgba(223, 181, 124, 0.42)'
             : tone === 'sage'
-              ? 'rgba(124, 199, 164, 0.38)'
-              : 'rgba(122, 184, 255, 0.36)';
+              ? 'rgba(134, 184, 154, 0.40)'
+              : 'rgba(226, 201, 166, 0.36)';
     }
 
-    // Update OLED micro-screen on NovaBrew S1 front panel
     var partSpec = HW_PARTS_SPEC[node.partId] || HW_PARTS_SPEC.voice;
     if (ch5OledTextEl && partSpec) {
       ch5OledTextEl.textContent = partSpec.oled;
       ch5OledTextEl.style.fill = partSpec.oledColor || toneHex;
     }
+    if (ch5OledAccentBar) {
+      ch5OledAccentBar.setAttribute('stroke', toneHex);
+    }
 
-    // Update Docked Field Evidence Dossier
     if (ch5CardStage) ch5CardStage.textContent = node.step + ' · ' + node.stage;
     if (ch5CardSev) {
       ch5CardSev.textContent = node.severityLabel || node.severity || 'OK';
@@ -859,15 +1077,13 @@
     if (ch5QuoteZh) {
       ch5QuoteZh.textContent = node.quoteZh ? '“' + node.quoteZh.replace(/^[“"]|[”"]$/g, '') + '”' : '';
     }
-    if (ch5QuoteEn) {
-      ch5QuoteEn.textContent = node.quote || '';
-    }
+    if (ch5QuoteEn) ch5QuoteEn.textContent = node.quote || '';
     if (ch5QuoteBox) {
       ch5QuoteBox.setAttribute('title', (node.quoteAuthor ? node.quoteAuthor + ': ' : '') + (node.quote || ''));
     }
     if (ch5CardTag) ch5CardTag.textContent = node.tag || '';
     if (ch5CardPartHint) {
-      ch5CardPartHint.textContent = '3D 部件 · ' + (node.partLabel || 'NovaBrew S1');
+      ch5CardPartHint.textContent = (viewMode === 'explode' ? '3D 部件 · ' : '关联部件 · ') + (node.partLabel || 'NovaBrew S1');
     }
 
     syncActiveReadoutsOnly();
@@ -879,8 +1095,7 @@
    * ------------------------------------------------------------------------ */
   function setScoreMode(nextMode) {
     if (!ch5NodesData.length) return;
-    var targetMode = nextMode === 'direct' ? 'direct' : 'all';
-    scoreMode = targetMode;
+    scoreMode = nextMode === 'direct' ? 'direct' : 'all';
 
     if (stageEl) stageEl.setAttribute('data-score-mode', scoreMode);
     for (var i = 0; i < ch5ModeBtns.length; i++) {
@@ -889,12 +1104,8 @@
       ch5ModeBtns[i].setAttribute('aria-pressed', isAct ? 'true' : 'false');
     }
 
-    var targetPrimary = ch5NodesData.map(function (n) {
-      return getPrimaryScoreForMode(n, scoreMode);
-    });
-    var targetAlt = ch5NodesData.map(function (n) {
-      return getAlternateScoreForMode(n, scoreMode);
-    });
+    var targetPrimary = ch5NodesData.map(function (n) { return getPrimaryScoreForMode(n, scoreMode); });
+    var targetAlt = ch5NodesData.map(function (n) { return getAlternateScoreForMode(n, scoreMode); });
 
     if (morphRafId !== null) {
       global.cancelAnimationFrame(morphRafId);
@@ -909,17 +1120,12 @@
       return;
     }
 
-    var startPrimary = currentScores.slice();
-    var startAlt = ghostScores.slice();
-    var nowFn = function () {
-      return global.performance && global.performance.now ? global.performance.now() : Date.now();
-    };
     morphTween = {
-      startTime: nowFn(),
+      startTime: nowMs(),
       duration: 280,
-      fromP: startPrimary,
+      fromP: currentScores.slice(),
       toP: targetPrimary,
-      fromA: startAlt,
+      fromA: ghostScores.slice(),
       toA: targetAlt
     };
 
@@ -937,36 +1143,37 @@
         renderCurveFromScores(currentScores, ghostScores);
         return;
       }
-      var p = clamp((nowFn() - morphTween.startTime) / morphTween.duration, 0, 1);
+      var p = clamp((nowMs() - morphTween.startTime) / morphTween.duration, 0, 1);
       var e = easeOutCubic(p);
       for (var k = 0; k < morphTween.toP.length; k++) {
         currentScores[k] = lerp(morphTween.fromP[k], morphTween.toP[k], e);
         ghostScores[k] = lerp(morphTween.fromA[k], morphTween.toA[k], e);
       }
       renderCurveFromScores(currentScores, ghostScores);
-      if (p < 1) {
-        morphRafId = global.requestAnimationFrame(stepMorph);
-      } else {
-        morphTween = null;
-      }
+      if (p < 1) morphRafId = global.requestAnimationFrame(stepMorph);
+      else morphTween = null;
     }
 
     morphRafId = global.requestAnimationFrame(stepMorph);
   }
 
   /* --------------------------------------------------------------------------
-   * Explode / Assemble 3D Hardware Toggle
+   * Unified View Mode Toggle: 'replay' (default) <-> 'explode' (3D CAD)
    * ------------------------------------------------------------------------ */
-  function setExploded(flag) {
-    isExploded = Boolean(flag);
-    var targetVal = isExploded ? 1.0 : 0.0;
+  function setViewMode(nextMode) {
+    viewMode = nextMode === 'explode' ? 'explode' : 'replay';
+    var targetExplode = viewMode === 'explode' ? 1.0 : 0.0;
 
-    if (ch5ExplodeBtn) {
-      ch5ExplodeBtn.classList.toggle('is-exploded', isExploded);
-      ch5ExplodeBtn.setAttribute('aria-pressed', isExploded ? 'true' : 'false');
+    if (hwStageEl) hwStageEl.setAttribute('data-view-mode', viewMode);
+    for (var i = 0; i < ch5ViewBtns.length; i++) {
+      var isAct = ch5ViewBtns[i].getAttribute('data-view-mode') === viewMode;
+      ch5ViewBtns[i].classList.toggle('is-active', isAct);
+      ch5ViewBtns[i].setAttribute('aria-pressed', isAct ? 'true' : 'false');
     }
-    if (ch5ExplodeLabel) {
-      ch5ExplodeLabel.textContent = isExploded ? '拆解视图' : '聚合视图';
+
+    var activeNode = ch5NodesData[ch5ActiveNode];
+    if (ch5CardPartHint && activeNode) {
+      ch5CardPartHint.textContent = (viewMode === 'explode' ? '3D 部件 · ' : '关联部件 · ') + (activeNode.partLabel || 'NovaBrew S1');
     }
 
     if (explodeRafId !== null) {
@@ -975,20 +1182,17 @@
     }
 
     if (isDomDeterministic()) {
-      explodeUserFactor = targetVal;
+      explodeUserFactor = targetExplode;
       explodeTween = null;
       renderHardwareTransforms(lastAmbientTime);
       return;
     }
 
-    var nowFn = function () {
-      return global.performance && global.performance.now ? global.performance.now() : Date.now();
-    };
     explodeTween = {
-      startTime: nowFn(),
-      duration: 320,
+      startTime: nowMs(),
+      duration: 340,
       from: explodeUserFactor,
-      to: targetVal
+      to: targetExplode
     };
 
     var lerp = (moduleCtx && moduleCtx.lerp) || fallbackLerp;
@@ -1004,17 +1208,79 @@
         renderHardwareTransforms(lastAmbientTime);
         return;
       }
-      var p = clamp((nowFn() - explodeTween.startTime) / explodeTween.duration, 0, 1);
+      var p = clamp((nowMs() - explodeTween.startTime) / explodeTween.duration, 0, 1);
       explodeUserFactor = lerp(explodeTween.from, explodeTween.to, easeOutCubic(p));
       renderHardwareTransforms(lastAmbientTime);
-      if (p < 1) {
-        explodeRafId = global.requestAnimationFrame(stepExplode);
-      } else {
-        explodeTween = null;
-      }
+      if (p < 1) explodeRafId = global.requestAnimationFrame(stepExplode);
+      else explodeTween = null;
     }
 
     explodeRafId = global.requestAnimationFrame(stepExplode);
+  }
+
+  function setExploded(flag) {
+    setViewMode(flag ? 'explode' : 'replay');
+  }
+
+  /* --------------------------------------------------------------------------
+   * Journey Playback Control (Play / Pause live step cycling)
+   * ------------------------------------------------------------------------ */
+  function renderPlayButton() {
+    if (!ch5PlayBtn || !ch5PlayLabel || !ch5PlayIcon) return;
+    ch5PlayBtn.classList.toggle('is-playing', isPlaying);
+    ch5PlayBtn.setAttribute('aria-pressed', isPlaying ? 'true' : 'false');
+    ch5PlayLabel.textContent = isPlaying ? '暂停' : '回放';
+    ch5PlayIcon.innerHTML = isPlaying
+      ? '<rect x="1.5" y="1" width="2.4" height="8" rx="0.5"></rect><rect x="6.1" y="1" width="2.4" height="8" rx="0.5"></rect>'
+      : '<polygon points="2,1 9,5 2,9"></polygon>';
+  }
+
+  function stopPlaybackLoop() {
+    if (playRafId !== null) {
+      global.cancelAnimationFrame(playRafId);
+      playRafId = null;
+    }
+  }
+
+  function togglePlayback(forceState) {
+    var next = typeof forceState === 'boolean' ? forceState : !isPlaying;
+    isPlaying = next;
+    renderPlayButton();
+    stopPlaybackLoop();
+
+    if (!isPlaying) return;
+
+    playStartTime = nowMs();
+    playBaseStage = ch5ActiveNode;
+    playLastTick = 0;
+
+    // Give immediate crisp visual confirmation by stepping if clicked while paused in interactive mode
+    if (!isDomDeterministic()) {
+      setActiveNode((playBaseStage + 1) % ch5NodesData.length);
+      playBaseStage = ch5ActiveNode;
+    }
+
+    function loopPlay() {
+      playRafId = null;
+      if (!isPlaying) return;
+      var elapsed = (nowMs() - playStartTime) / 1000;
+      if (!isDomDeterministic()) {
+        var tick = Math.floor(elapsed / 2.3);
+        if (tick !== playLastTick) {
+          playLastTick = tick;
+          setActiveNode((playBaseStage + tick) % ch5NodesData.length);
+        }
+        renderHardwareTransforms(lastAmbientTime + elapsed);
+        playRafId = global.requestAnimationFrame(loopPlay);
+      } else {
+        // Stay logically in playing state during deterministic inspections without RAF spin
+        stopPlaybackLoop();
+      }
+    }
+
+    if (!isDomDeterministic()) {
+      playRafId = global.requestAnimationFrame(loopPlay);
+    }
   }
 
   /* --------------------------------------------------------------------------
@@ -1038,18 +1304,16 @@
     };
 
     scoreMode = 'all';
-    isExploded = true;
-    explodeUserFactor = 1.0;
+    viewMode = 'replay';
+    isPlaying = false;
+    stopPlaybackLoop();
+    explodeUserFactor = 0.0;
     explodeScrollFactor = 1.0;
     lastDrawP = 1.0;
     lastDetSig = '';
 
-    currentScores = ch5NodesData.map(function (n) {
-      return getPrimaryScoreForMode(n, scoreMode);
-    });
-    ghostScores = ch5NodesData.map(function (n) {
-      return getAlternateScoreForMode(n, scoreMode);
-    });
+    currentScores = ch5NodesData.map(function (n) { return getPrimaryScoreForMode(n, scoreMode); });
+    ghostScores = ch5NodesData.map(function (n) { return getAlternateScoreForMode(n, scoreMode); });
 
     var modes = (c5Data.scoringModes && c5Data.scoringModes.length)
       ? c5Data.scoringModes
@@ -1154,7 +1418,7 @@
     var y0Pct = ((Y_BOTTOM / SVG_H) * 100).toFixed(2);
 
     sec.innerHTML =
-      '<div class="ch-stage ch5-stage" data-active-tone="amber" data-active-severity="P0" data-score-mode="all">' +
+      '<div class="ch-stage ch5-stage" data-active-tone="copper" data-active-severity="P0" data-score-mode="all">' +
         '<div class="ch-container">' +
           '<div class="ch5-layout">' +
             // Band 1: Header
@@ -1166,7 +1430,7 @@
                     '<span class="ch-eyebrow-rule" aria-hidden="true"></span>' +
                     '<span>' + esc(c5Data.label || 'AI 创新工具 · 旅程洞察') + '</span>' +
                   '</div>' +
-                  '<span class="ch5-model-chip">' + esc(hwModel.toUpperCase()) + ' · 3D TELEMETRY</span>' +
+                  '<span class="ch5-model-chip">' + esc(hwModel.toUpperCase()) + ' · JOURNEY &amp; 3D</span>' +
                 '</div>' +
                 '<h2 class="ch5-title">' + esc(c5Data.title) + '</h2>' +
                 '<p class="ch5-subtitle">' + esc(c5Data.subtitle) + '</p>' +
@@ -1201,20 +1465,20 @@
                   '<svg class="ch5-svg" id="ch5-curve-svg" viewBox="0 0 ' + SVG_W + ' ' + SVG_H + '" preserveAspectRatio="none" aria-label="用户旅程五阶段双口径体验曲线">' +
                     '<defs>' +
                       '<linearGradient id="ch5-spline-grad" x1="0%" y1="0%" x2="100%" y2="0%">' +
-                        '<stop offset="0%" stop-color="#7AB8FF"/>' +
-                        '<stop offset="32%" stop-color="#9CCBFF"/>' +
-                        '<stop offset="50%" stop-color="#E0A06B"/>' +
-                        '<stop offset="72%" stop-color="#84BCFF"/>' +
-                        '<stop offset="100%" stop-color="#7CC7A4"/>' +
+                        '<stop offset="0%" stop-color="#E2C9A6"/>' +
+                        '<stop offset="30%" stop-color="#ECD6B6"/>' +
+                        '<stop offset="50%" stop-color="#E58352"/>' +
+                        '<stop offset="72%" stop-color="#DFB57C"/>' +
+                        '<stop offset="100%" stop-color="#86B89A"/>' +
                       '</linearGradient>' +
                       '<linearGradient id="ch5-area-grad" x1="0%" y1="0%" x2="0%" y2="100%">' +
-                        '<stop offset="0%" stop-color="#7AB8FF" stop-opacity="0.16"/>' +
-                        '<stop offset="68%" stop-color="#5B8FD6" stop-opacity="0.04"/>' +
-                        '<stop offset="100%" stop-color="#09101E" stop-opacity="0.00"/>' +
+                        '<stop offset="0%" stop-color="#E2C9A6" stop-opacity="0.14"/>' +
+                        '<stop offset="68%" stop-color="#A88B6A" stop-opacity="0.035"/>' +
+                        '<stop offset="100%" stop-color="#100E12" stop-opacity="0.00"/>' +
                       '</linearGradient>' +
                       '<radialGradient id="ch5-valley-grad" cx="50%" cy="60%" r="50%">' +
-                        '<stop offset="0%" stop-color="#E0A06B" stop-opacity="0.13"/>' +
-                        '<stop offset="100%" stop-color="#E0A06B" stop-opacity="0.00"/>' +
+                        '<stop offset="0%" stop-color="#E58352" stop-opacity="0.15"/>' +
+                        '<stop offset="100%" stop-color="#E58352" stop-opacity="0.00"/>' +
                       '</radialGradient>' +
                       '<clipPath id="ch5-area-clip">' +
                         '<rect id="ch5-area-clip-rect" x="0" y="0" width="' + SVG_W + '" height="' + SVG_H + '"></rect>' +
@@ -1227,7 +1491,7 @@
                     '<line class="ch5-grid-line" x1="0" y1="' + Y_TOP + '" x2="' + SVG_W + '" y2="' + Y_TOP + '"></line>' +
                     '<line class="ch5-grid-line ch5-grid-line--mid" x1="0" y1="' + Y_MID + '" x2="' + SVG_W + '" y2="' + Y_MID + '"></line>' +
                     '<line class="ch5-grid-line" x1="0" y1="' + Y_BOTTOM + '" x2="' + SVG_W + '" y2="' + Y_BOTTOM + '"></line>' +
-                    '<ellipse cx="320" cy="176" rx="135" ry="56" fill="url(#ch5-valley-grad)" clip-path="url(#ch5-area-clip)"></ellipse>' +
+                    '<ellipse cx="320" cy="176" rx="140" ry="58" fill="url(#ch5-valley-grad)" clip-path="url(#ch5-area-clip)"></ellipse>' +
                     '<path id="ch5-area-path" d="" fill="url(#ch5-area-grad)" clip-path="url(#ch5-area-clip)"></path>' +
                     '<line class="ch5-edge-drop" id="ch5-edge-left" x1="64" y1="71" x2="64" y2="' + Y_BOTTOM + '" clip-path="url(#ch5-area-clip)"></line>' +
                     '<line class="ch5-edge-drop" id="ch5-edge-right" x1="576" y1="51" x2="576" y2="' + Y_BOTTOM + '" clip-path="url(#ch5-area-clip)"></line>' +
@@ -1250,17 +1514,23 @@
                 '</div>' +
               '</div>' +
 
-              // Right Panel: 3D Exploded NovaBrew S1 Hardware Schematic + Docked Dossier
+              // Right Panel: Unified Animated Journey Replay / 3D CAD Stage + Docked Dossier
               '<div class="ch5-inspector-panel">' +
-                '<div class="ch5-hw-stage">' +
+                '<div class="ch5-hw-stage" id="ch5-hw-stage" data-view-mode="replay">' +
                   '<div class="ch5-hw-topbar">' +
-                    '<span class="ch5-hw-kicker">3D HARDWARE · ' + esc(hwModel.toUpperCase()) + '</span>' +
-                    '<button type="button" class="ch5-explode-btn is-exploded" id="ch5-explode-toggle" aria-pressed="true">' +
-                      '<span class="ch5-explode-dot" aria-hidden="true"></span>' +
-                      '<span id="ch5-explode-label">拆解视图</span>' +
-                    '</button>' +
+                    '<span class="ch5-hw-kicker">' + esc(hwModel.toUpperCase()) + '</span>' +
+                    '<div class="ch5-hw-controls">' +
+                      '<button type="button" class="ch5-play-btn" id="ch5-play-toggle" aria-pressed="false" aria-label="自动回放旅程">' +
+                        '<svg viewBox="0 0 10 10" id="ch5-play-icon" aria-hidden="true"><polygon points="2,1 9,5 2,9"></polygon></svg>' +
+                        '<span id="ch5-play-label">回放</span>' +
+                      '</button>' +
+                      '<div class="ch5-view-switch" role="group" aria-label="视图模式切换">' +
+                        '<button type="button" class="ch5-view-btn is-active" data-view-mode="replay" aria-pressed="true">情境回放</button>' +
+                        '<button type="button" class="ch5-view-btn" data-view-mode="explode" aria-pressed="false">硬件拆解</button>' +
+                      '</div>' +
+                    '</div>' +
                   '</div>' +
-                  '<svg class="ch5-hw-svg" id="ch5-hw-svg" viewBox="0 0 390 212" preserveAspectRatio="xMidYMid meet" aria-label="NovaBrew S1 3D 硬件拆解交互示意图">' +
+                  '<svg class="ch5-hw-svg" id="ch5-hw-svg" viewBox="0 0 390 212" preserveAspectRatio="xMidYMid meet" aria-label="NovaBrew S1 可视化旅程情境回放与 3D 硬件拆解视图">' +
                     hwSvgInner +
                   '</svg>' +
                 '</div>' +
@@ -1306,8 +1576,9 @@
         '</div>' +
       '</div>';
 
-    // Cache DOM references
+    // Cache DOM refs
     stageEl = sec.querySelector('.ch5-stage');
+    hwStageEl = sec.querySelector('#ch5-hw-stage');
     ch5SplinePath = sec.querySelector('#ch5-spline-path');
     ch5AreaPath = sec.querySelector('#ch5-area-path');
     ch5GhostPath = sec.querySelector('#ch5-ghost-path');
@@ -1319,16 +1590,18 @@
     ch5Comet = sec.querySelector('#ch5-comet');
 
     ch5NodeBtns = Array.prototype.slice.call(sec.querySelectorAll('.ch5-node-btn'));
-    ch5NodePulses = ch5NodeBtns.map(function (btn) { return btn.querySelector('.ch5-node-pulse'); });
-    ch5NodePills = ch5NodeBtns.map(function (btn) { return btn.querySelector('.ch5-node-pill'); });
-    ch5NodePillScores = ch5NodeBtns.map(function (btn) { return btn.querySelector('.ch5-pill-score'); });
+    ch5NodePulses = ch5NodeBtns.map(function (b) { return b.querySelector('.ch5-node-pulse'); });
+    ch5NodePills = ch5NodeBtns.map(function (b) { return b.querySelector('.ch5-node-pill'); });
+    ch5NodePillScores = ch5NodeBtns.map(function (b) { return b.querySelector('.ch5-pill-score'); });
     ch5ColBands = Array.prototype.slice.call(sec.querySelectorAll('.ch5-col-band'));
     ch5ScrubBtns = Array.prototype.slice.call(sec.querySelectorAll('.ch5-scrub-btn'));
-    ch5ScrubScores = ch5ScrubBtns.map(function (btn) { return btn.querySelector('.ch5-scrub-score'); });
+    ch5ScrubScores = ch5ScrubBtns.map(function (b) { return b.querySelector('.ch5-scrub-score'); });
     ch5ModeBtns = Array.prototype.slice.call(sec.querySelectorAll('.ch5-mode-btn'));
+    ch5ViewBtns = Array.prototype.slice.call(sec.querySelectorAll('.ch5-view-btn'));
+    ch5PlayBtn = sec.querySelector('#ch5-play-toggle');
+    ch5PlayIcon = sec.querySelector('#ch5-play-icon');
+    ch5PlayLabel = sec.querySelector('#ch5-play-label');
 
-    ch5ExplodeBtn = sec.querySelector('#ch5-explode-toggle');
-    ch5ExplodeLabel = sec.querySelector('#ch5-explode-label');
     ch5HwPartEls = {};
     Array.prototype.slice.call(sec.querySelectorAll('.ch5-hw-part')).forEach(function (el) {
       var pid = el.getAttribute('data-part');
@@ -1339,7 +1612,11 @@
       var aid = el.getAttribute('data-axis');
       if (aid) ch5HwAxisEls[aid] = el;
     });
+    ch5CounterEl = sec.querySelector('#ch5-replay-counter');
+    ch5ReplayLayerEl = sec.querySelector('#ch5-replay-layer');
+    ch5ReplayScenes = Array.prototype.slice.call(sec.querySelectorAll('.ch5-replay-scene'));
     ch5OledTextEl = sec.querySelector('#ch5-oled-text');
+    ch5OledAccentBar = sec.querySelector('#ch5-oled-accent-bar');
     ch5LeaderLine = sec.querySelector('#ch5-leader-line');
     ch5LeaderRing = sec.querySelector('#ch5-leader-ring');
     ch5LeaderDot = sec.querySelector('#ch5-leader-dot');
@@ -1347,6 +1624,27 @@
     ch5CalloutSev = sec.querySelector('#ch5-callout-sev');
     ch5CalloutPart = sec.querySelector('#ch5-callout-part');
     ch5CalloutMeta = sec.querySelector('#ch5-callout-meta');
+
+    animRefs = {
+      scan: sec.querySelector('#ch5-anim-scan'),
+      dialR1: sec.querySelector('#ch5-anim-dial-r1'),
+      dialR2: sec.querySelector('#ch5-anim-dial-r2'),
+      water: sec.querySelector('#ch5-anim-water'),
+      steamA: sec.querySelector('#ch5-anim-steam-a'),
+      steamB: sec.querySelector('#ch5-anim-steam-b'),
+      voiceBars: Array.prototype.slice.call(sec.querySelectorAll('.ch5-voice-bar')),
+      pour: sec.querySelector('#ch5-anim-pour'),
+      rip1: sec.querySelector('#ch5-anim-rip-1'),
+      rip2: sec.querySelector('#ch5-anim-rip-2'),
+      dropL: sec.querySelector('#ch5-anim-drop-l'),
+      dropR: sec.querySelector('#ch5-anim-drop-r'),
+      scaleR1: sec.querySelector('#ch5-anim-scale-r1'),
+      scaleR2: sec.querySelector('#ch5-anim-scale-r2'),
+      tareBar: sec.querySelector('#ch5-anim-tare-bar'),
+      sageA: sec.querySelector('#ch5-anim-sage-a'),
+      sageB: sec.querySelector('#ch5-anim-sage-b'),
+      cleanRing: sec.querySelector('#ch5-anim-clean-ring')
+    };
 
     ch5CardStage = sec.querySelector('#ch5-card-stage');
     ch5CardSev = sec.querySelector('#ch5-card-sev');
@@ -1361,21 +1659,12 @@
     ch5CardTag = sec.querySelector('#ch5-card-tag');
     ch5CardPartHint = sec.querySelector('#ch5-card-part-hint');
 
-    // Initial curve build & active stage (03 痛点)
     renderCurveFromScores(currentScores, ghostScores);
 
     var workbenchEl = sec.querySelector('#ch5-workbench');
     if (workbenchEl) {
-      workbenchEl.addEventListener('pointerenter', function () {
-        ch5IsHovered = true;
-      });
-      workbenchEl.addEventListener('pointerleave', function () {
-        ch5IsHovered = false;
-      });
-    }
-
-    function nowMs() {
-      return global.performance && global.performance.now ? global.performance.now() : Date.now();
+      workbenchEl.addEventListener('pointerenter', function () { ch5IsHovered = true; });
+      workbenchEl.addEventListener('pointerleave', function () { ch5IsHovered = false; });
     }
 
     function bindNodeInteract(el, hoverSelect) {
@@ -1390,6 +1679,11 @@
       }
       el.addEventListener('click', function () {
         ch5ManualUntil = nowMs() + 9500;
+        if (isPlaying) {
+          playBaseStage = idx;
+          playStartTime = nowMs();
+          playLastTick = 0;
+        }
         setActiveNode(idx);
       });
       el.addEventListener('keydown', function (e) {
@@ -1404,24 +1698,26 @@
     ch5NodeBtns.forEach(function (el) { bindNodeInteract(el, true); });
     ch5ColBands.forEach(function (el) { bindNodeInteract(el, false); });
     ch5ScrubBtns.forEach(function (el) { bindNodeInteract(el, false); });
-    Object.keys(ch5HwPartEls).forEach(function (pid) {
-      bindNodeInteract(ch5HwPartEls[pid], false);
-    });
+    Object.keys(ch5HwPartEls).forEach(function (pid) { bindNodeInteract(ch5HwPartEls[pid], false); });
 
-    // Dual-scoring mode switch listeners
     ch5ModeBtns.forEach(function (btn) {
       btn.addEventListener('click', function () {
         ch5ManualUntil = nowMs() + 9500;
-        var mode = btn.getAttribute('data-score-mode');
-        setScoreMode(mode);
+        setScoreMode(btn.getAttribute('data-score-mode'));
       });
     });
 
-    // Explode / Assemble 3D toggle listener
-    if (ch5ExplodeBtn) {
-      ch5ExplodeBtn.addEventListener('click', function () {
+    ch5ViewBtns.forEach(function (btn) {
+      btn.addEventListener('click', function () {
         ch5ManualUntil = nowMs() + 9500;
-        setExploded(!isExploded);
+        setViewMode(btn.getAttribute('data-view-mode'));
+      });
+    });
+
+    if (ch5PlayBtn) {
+      ch5PlayBtn.addEventListener('click', function () {
+        ch5ManualUntil = nowMs() + 12000;
+        togglePlayback();
       });
     }
 
@@ -1439,6 +1735,7 @@
       });
     }
 
+    renderPlayButton();
     setActiveNode(2);
   }
 
@@ -1453,7 +1750,7 @@
     var amb = typeof ambientTime === 'number' ? ambientTime : 0;
     lastAmbientTime = amb;
 
-    // 1. Scroll-driven spline draw-on across t = 3.92 -> 4.38 (exact tip.x clipPath, immune to non-scaling-stroke bugs)
+    // 1. Scroll-driven spline draw-on across t = 3.92 -> 4.38 (exact tip.x clipPath)
     var drawP = easeOutCubic(clamp((t - 3.92) / 0.46, 0, 1));
     lastDrawP = drawP;
 
@@ -1463,40 +1760,30 @@
     }
 
     var revealW = drawP <= 0.001 ? 0 : (drawP >= 0.999 ? SVG_W : (tip ? tip.x : (64 + drawP * 512)));
-    if (ch5SplineClipRect) {
-      ch5SplineClipRect.setAttribute('width', revealW.toFixed(1));
-    }
-    if (ch5AreaClipRect) {
-      ch5AreaClipRect.setAttribute('width', revealW.toFixed(1));
-    }
+    if (ch5SplineClipRect) ch5SplineClipRect.setAttribute('width', revealW.toFixed(1));
+    if (ch5AreaClipRect) ch5AreaClipRect.setAttribute('width', revealW.toFixed(1));
 
     if (ch5GhostPath) {
       var ghostOp = easeOutCubic(clamp((drawP - 0.42) / 0.50, 0, 1));
       ch5GhostPath.style.opacity = ghostOp.toFixed(3);
     }
 
-    // 2. 3D NovaBrew S1 smoothly separates from assembled -> exploded across drawP 0.12 -> 0.85
+    // 2. Smooth scroll separation (applies only when in 'explode' mode!)
     explodeScrollFactor = easeOutCubic(clamp((drawP - 0.12) / 0.73, 0, 1));
 
     // 3. Active node ambient telemetry pulse ring
     var activePulse = ch5NodePulses[ch5ActiveNode];
     if (activePulse) {
       var wave = (Math.sin(amb * 2.6) + 1) * 0.5;
-      var pScale = 0.88 + wave * 0.34;
-      var pOp = (0.42 - wave * 0.28) * clamp(drawP * 1.4, 0, 1);
-      activePulse.style.transform = 'scale(' + pScale.toFixed(3) + ')';
-      activePulse.style.opacity = pOp.toFixed(3);
+      activePulse.style.transform = 'scale(' + (0.88 + wave * 0.34).toFixed(3) + ')';
+      activePulse.style.opacity = ((0.42 - wave * 0.28) * clamp(drawP * 1.4, 0, 1)).toFixed(3);
     }
 
-    // 3b. Dim unreached nodes gently during scroll draw-on so milestones light up sequentially
+    // 3b. Dim unreached nodes during scroll draw-on so milestones light up sequentially
     for (var ni = 0; ni < ch5NodeBtns.length; ni++) {
       var nb = ch5NodeBtns[ni];
       if (!nb) continue;
-      if (drawP >= 0.98) {
-        nb.style.opacity = '1';
-      } else {
-        nb.style.opacity = nodeIndexToX(ni) <= revealW + 8 ? '1' : '0.28';
-      }
+      nb.style.opacity = drawP >= 0.98 ? '1' : (nodeIndexToX(ni) <= revealW + 8 ? '1' : '0.28');
     }
 
     // 4. Comet tip during spline draw-on
@@ -1521,9 +1808,7 @@
       return;
     }
 
-    if (ch5Comet) {
-      ch5Comet.style.opacity = '0';
-    }
+    if (ch5Comet) ch5Comet.style.opacity = '0';
 
     // 5. Stage spotlight cycling at rest (drawP >= 0.98)
     if (drawP >= 0.98 && ch5NodesData.length) {
@@ -1537,14 +1822,11 @@
             : (2 + Math.floor(amb / 1.15)) % ch5NodesData.length;
           if (detIdx !== ch5ActiveNode) setActiveNode(detIdx);
         }
-      } else {
-        var nowMs = global.performance && global.performance.now ? global.performance.now() : Date.now();
-        if (!ch5IsHovered && nowMs > ch5ManualUntil && t >= 3.7 && t <= 4.8) {
-          var tick = Math.floor(amb / 3.4);
-          if (tick !== ch5LastAutoTick) {
-            ch5LastAutoTick = tick;
-            setActiveNode((2 + tick) % ch5NodesData.length);
-          }
+      } else if (!isPlaying && !ch5IsHovered && nowMs() > ch5ManualUntil && t >= 3.7 && t <= 4.8) {
+        var tick = Math.floor(amb / 3.4);
+        if (tick !== ch5LastAutoTick) {
+          ch5LastAutoTick = tick;
+          setActiveNode((2 + tick) % ch5NodesData.length);
         }
       }
     }
@@ -1557,6 +1839,8 @@
     update: update,
     setActiveNode: setActiveNode,
     setScoreMode: setScoreMode,
+    setViewMode: setViewMode,
+    togglePlayback: togglePlayback,
     setExploded: setExploded
   };
 })(typeof window !== 'undefined' ? window : globalThis);

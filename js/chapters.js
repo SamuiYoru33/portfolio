@@ -480,6 +480,19 @@
         '</button>'
       : '';
 
+    var scopeRibbonHtml = (c3.scopeMetrics && c3.scopeMetrics.length)
+      ? '<div class="ch3-scope-ribbon" role="list" aria-label="DREO 研究覆盖与影响">' +
+          c3.scopeMetrics.map(function (m) {
+            return (
+              '<div class="ch3-scope-cell" role="listitem">' +
+                '<span class="ch3-scope-val">' + esc(m.value) + '</span>' +
+                '<span class="ch3-scope-label">' + esc(m.label) + '</span>' +
+              '</div>'
+            );
+          }).join('') +
+        '</div>'
+      : '';
+
     sec.innerHTML =
       '<div class="ch3-cinema-frame">' +
         '<img class="ch3-cinema-img" src="' + esc(c3.image) + '" alt="美国真实家庭起居空间" decoding="async">' +
@@ -496,6 +509,7 @@
         '<div class="ch3-anchor-caption">' +
           '<span class="ch3-anchor-kicker">US HOME FIELD STUDY · ' + esc(c3.period) + '</span>' +
           '<span class="ch3-anchor-text">' + esc(c3.hook) + '</span>' +
+          (c3.scopeNote ? '<span class="ch3-anchor-sub">' + esc(c3.scopeNote) + '</span>' : '') +
         '</div>' +
       '</div>' +
       '<div class="ch-stage ch3-stage">' +
@@ -504,7 +518,7 @@
             '<div class="ch3-photo-anchor-slot" aria-hidden="true"></div>' +
             '<div class="ch3-editorial">' +
               '<div class="ch3-ed-header">' +
-                '<div>' +
+                '<div class="ch3-ed-title-block">' +
                   '<div class="ch-eyebrow ch3-ed-eyebrow">' +
                     '<span class="ch-eyebrow-num">' + esc(c3.code || '03') + '</span>' +
                     '<span class="ch-eyebrow-rule" aria-hidden="true"></span>' +
@@ -512,8 +526,12 @@
                   '</div>' +
                   '<h2 class="ch3-company-title">' + esc(c3.company) + '<span>' + esc(c3.role) + '</span></h2>' +
                 '</div>' +
-                '<span class="ch3-period">' + esc(c3.period) + '</span>' +
+                '<div class="ch3-ed-meta">' +
+                  '<span class="ch3-period">' + esc(c3.period) + '</span>' +
+                  (c3.drawerHint ? '<span class="ch3-drawer-hint">' + esc(c3.drawerHint) + '</span>' : '') +
+                '</div>' +
               '</div>' +
+              scopeRibbonHtml +
               '<div class="ch3-cases">' + casesHtml + '</div>' +
               internHtml +
             '</div>' +
