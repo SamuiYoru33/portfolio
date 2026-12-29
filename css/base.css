@@ -42,11 +42,53 @@
   --ghost-terracotta: #C2735C;
   --ghost-blush: #E8C4D4;
 
-  /* Ch 05 User Journey Curve (cultured cerulean — zero neon) */
+  /* Ch 05 User Journey Curve (legacy compatibility tokens) */
   --journey-curve-start: #60A5FA;
   --journey-curve-end: #FFFFFF;
   --journey-grid: rgba(255, 255, 255, 0.08);
   --journey-active-col: rgba(96, 165, 250, 0.08);
+
+  /* === Ch 04 Nocturnal Obsidian-Violet Cinema (GhostLedger Studio) === */
+  --surface-nocturne: #0C0B15;             /* Base deep obsidian-violet matte stock */
+  --surface-nocturne-mid: #121022;         /* Mid studio gradient stop */
+  --surface-nocturne-vitrine: #111020;     /* Left mascot vitrine chamber */
+  --surface-nocturne-elevated: #17152B;    /* Subtle elevated pills / micro-strip */
+  --line-on-nocturne: rgba(184, 172, 224, 0.14);
+  --line-on-nocturne-strong: rgba(184, 172, 224, 0.30);
+
+  /* GhostLedger Dark-Adapted Semantic Accents (harmonized with ghost-mascot-cutout.png & real PWA dark mode) */
+  --ghost-violet: #9E93FF;                 /* Signature nocturnal blue-violet rim */
+  --ghost-violet-soft: rgba(158, 147, 255, 0.14);
+  --ghost-cyan: #67D4E8;                   /* Step 01: 1-sec capture cyber pulse */
+  --ghost-amber: #E09A73;                  /* Step 03: 7-day terracotta-warm loop */
+  --ghost-sage: #72C29B;                   /* Step 04: local-only pine privacy */
+  --ghost-ink-primary: #F5F3FA;
+  --ghost-ink-secondary: rgba(232, 227, 246, 0.74);
+  --ghost-ink-muted: rgba(196, 188, 222, 0.52);
+
+  /* === Ch 05 Midnight Observatory Slate-Indigo (Journey Insight 3D Workbench) === */
+  --surface-observatory: #09101E;          /* Deep twilight-indigo base */
+  --surface-observatory-mid: #0E182B;      /* Mid-canvas indigo */
+  --surface-observatory-panel: rgba(14, 23, 42, 0.90);
+  --surface-observatory-dock: #121D33;     /* Docked evidence dossier & active chip */
+  --line-on-observatory: rgba(176, 204, 244, 0.13);
+  --line-on-observatory-strong: rgba(176, 204, 244, 0.30);
+
+  /* Observatory Telemetry Accents (bridging Ch 04 blue-violet -> Ch 06 amber horizon) */
+  --obs-cerulean: #7AB8FF;                 /* Primary telemetry & healthy nodes */
+  --obs-cerulean-soft: rgba(122, 184, 255, 0.14);
+  --obs-amber: #E0A06B;                    /* Pain-point valley & P0/P1 hardware alert */
+  --obs-amber-soft: rgba(224, 160, 107, 0.15);
+  --obs-sage: #7CC7A4;                     /* Validated recovery / positive baseline */
+  --obs-ink-primary: #F4F7FC;
+  --obs-ink-secondary: rgba(226, 235, 248, 0.74);
+  --obs-ink-muted: rgba(170, 192, 224, 0.54);
+
+  /* === Reusable Tactile Dark Film Grain (Inline SVG Data-URI, Zero Network) === */
+  --film-grain-svg: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='1'/%3E%3C/svg%3E");
+
+  /* Default dark-on-dark physical sheet top lip tint */
+  --sheet-edge-tint: rgba(255, 255, 255, 0.22);
 
   /* === Typography (Offline-Safe System Editorial Stack) === */
   --font-sans: "Noto Sans SC", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei UI", "Microsoft YaHei", -apple-system, BlinkMacSystemFont, sans-serif;
@@ -287,7 +329,7 @@ a:focus-visible {
   width: 100vw;
   height: 100vh;
   overflow: hidden;
-  background-color: var(--surface-cinema);
+  background-color: #07080D;
 }
 
 .chapter {
@@ -313,11 +355,13 @@ a:focus-visible {
 .chapter--cinema {
   background-color: var(--surface-cinema);
   color: var(--ink-light-primary);
+  --sheet-edge-tint: rgba(255, 255, 255, 0.22);
 }
 
 .chapter--limestone {
   background-color: var(--surface-limestone);
   color: var(--ink-dark-primary);
+  --sheet-edge-tint: rgba(255, 255, 255, 0.65);
 }
 
 .chapter--split {
@@ -331,9 +375,56 @@ a:focus-visible {
   color: var(--ink-dark-primary);
 }
 
+.chapter--nocturne,
+.chapter--ghost {
+  background:
+    radial-gradient(ellipse 64% 58% at 24% 48%, rgba(99, 91, 255, 0.13) 0%, transparent 68%),
+    radial-gradient(ellipse 46% 42% at 86% 18%, rgba(103, 212, 232, 0.05) 0%, transparent 65%),
+    linear-gradient(155deg, #0C0B15 0%, #110F21 52%, #0A0C18 100%);
+  color: var(--ghost-ink-primary);
+  --sheet-edge-tint: rgba(184, 172, 255, 0.34);
+}
+
+.chapter--observatory,
+.chapter--journey {
+  background:
+    radial-gradient(ellipse 56% 44% at 84% 96%, rgba(224, 160, 107, 0.10) 0%, transparent 68%),
+    radial-gradient(ellipse 58% 52% at 18% 22%, rgba(96, 152, 240, 0.10) 0%, transparent 66%),
+    linear-gradient(168deg, #09101E 0%, #0D172B 56%, #141D2F 100%);
+  color: var(--obs-ink-primary);
+  --sheet-edge-tint: rgba(148, 194, 255, 0.32);
+}
+
 .chapter--navy {
-  background-color: var(--surface-navy);
-  color: var(--ink-light-primary);
+  background-color: var(--surface-observatory, var(--surface-navy));
+  color: var(--obs-ink-primary, var(--ink-light-primary));
+  --sheet-edge-tint: rgba(148, 194, 255, 0.32);
+}
+
+#ch-5 {
+  --sheet-edge-tint: rgba(224, 176, 132, 0.28);
+}
+
+/* Tactile 3.2% film-grain overlay exclusively on Ch 04 & Ch 05 matte dark surfaces */
+.chapter--nocturne::before,
+.chapter--ghost::before,
+.chapter--observatory::before,
+.chapter--journey::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-image: var(--film-grain-svg);
+  background-size: 160px 160px;
+  opacity: 0.032;
+  pointer-events: none;
+  z-index: 1;
+}
+
+/* Ensure inner stage inside Ch 04 & Ch 05 sits cleanly above ::before grain (z-index: 1) */
+#ch-3 > .ch-stage,
+#ch-4 > .ch-stage {
+  position: relative;
+  z-index: 2;
 }
 
 /* Receding depth dimmer (controlled by engine via --sheet-dim, keeps inner DOM untouched) */
@@ -347,9 +438,14 @@ a:focus-visible {
   z-index: 95;
 }
 
-/* Subtle physical paper lip shadow strictly while a sheet is rising */
+/* Crisp dark-on-dark physical rising sheet edge: outer cast shadow + luminous 1px inner top lip */
 .chapter.is-rising {
-  box-shadow: 0 -24px 64px rgba(0, 0, 0, var(--sheet-lip-alpha, 0));
+  box-shadow:
+    0 -26px 68px rgba(0, 0, 0, calc(var(--sheet-lip-alpha, 0) * 2.4)),
+    inset 0 1px 0 var(--sheet-edge-tint);
+  box-shadow:
+    0 -26px 68px rgba(0, 0, 0, calc(var(--sheet-lip-alpha, 0) * 2.4)),
+    inset 0 1px 0 color-mix(in srgb, var(--sheet-edge-tint) calc(var(--sheet-edge-gain, 1) * 100%), transparent);
 }
 
 /* ============================================================================
@@ -569,6 +665,7 @@ html.is-deterministic .chapter-rail *,
 html.is-deterministic .scroll-cue,
 html.is-deterministic .scroll-cue *,
 html.is-deterministic .chapter,
+html.is-deterministic .chapter::before,
 html.is-deterministic .chapter::after,
 html.is-deterministic .chapter *,
 html.is-deterministic .chapter *::before,

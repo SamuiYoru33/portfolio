@@ -31,10 +31,10 @@
     { id: 'ch-5-read', chapter: 5, label: '06 保持联系', t: 5.00 }
   ];
 
-  // Ink theme per chapter per DESIGN_SPEC.md:
+  // Ink theme per chapter:
   // 'light' = crisp white ink (#FFFFFF) over dark surface
   // 'dark'  = matte obsidian ink (#111214) over light surface
-  var CHAPTER_CHROME_INK = ['light', 'dark', 'light', 'dark', 'light', 'light'];
+  var CHAPTER_CHROME_INK = ['light', 'dark', 'light', 'light', 'light', 'light'];
 
   // Math helpers
   function clamp(val, min, max) {
@@ -268,6 +268,8 @@
         el.style.transform = 'translate3d(0, 100%, 0)';
         el.style.borderRadius = '0px';
         el.style.setProperty('--sheet-dim', '0');
+        el.style.setProperty('--sheet-lip-alpha', '0');
+        el.style.setProperty('--sheet-edge-gain', '0');
         el.classList.remove('is-rising');
         continue;
       }
@@ -278,6 +280,8 @@
         el.style.transform = 'translate3d(0, -2.4%, 0) scale(0.94)';
         el.style.borderRadius = '0px';
         el.style.setProperty('--sheet-dim', '0.45');
+        el.style.setProperty('--sheet-lip-alpha', '0');
+        el.style.setProperty('--sheet-edge-gain', '0');
         el.classList.remove('is-rising');
         continue;
       }
@@ -293,11 +297,13 @@
         var maxRadius = idx === 5 ? 32 : 36;
         var radius = maxRadius * Math.pow(1 - enterEased, 1.45);
         var lipAlpha = Math.sin(enterEased * Math.PI) * 0.24;
+        var edgeGain = Math.sin(Math.pow(enterEased, 0.65) * Math.PI);
 
         el.style.transform = 'translate3d(0, ' + yPct.toFixed(3) + '%, 0)';
         el.style.borderRadius = radius.toFixed(2) + 'px ' + radius.toFixed(2) + 'px 0 0';
         el.style.setProperty('--sheet-dim', '0');
         el.style.setProperty('--sheet-lip-alpha', lipAlpha.toFixed(3));
+        el.style.setProperty('--sheet-edge-gain', edgeGain.toFixed(3));
         el.classList.add('is-rising');
       } else if (exitRaw > 0) {
         // Sheet receding behind next incoming sheet
@@ -310,6 +316,7 @@
         el.style.borderRadius = '0px';
         el.style.setProperty('--sheet-dim', dimVal.toFixed(3));
         el.style.setProperty('--sheet-lip-alpha', '0');
+        el.style.setProperty('--sheet-edge-gain', '0');
         el.classList.remove('is-rising');
       } else {
         // Sheet fully docked at rest
@@ -317,6 +324,7 @@
         el.style.borderRadius = '0px';
         el.style.setProperty('--sheet-dim', '0');
         el.style.setProperty('--sheet-lip-alpha', '0');
+        el.style.setProperty('--sheet-edge-gain', '0');
         el.classList.remove('is-rising');
       }
     }

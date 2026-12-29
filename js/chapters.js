@@ -106,38 +106,8 @@
   var ch3AnchorRect = null;
   var ch3Viewport = { w: 1280, h: 760 };
 
-  // Ch 04 refs & interactive GhostLedger story pills + mouse tilt
-  var ch4MascotWrap = null;
-  var ch4Shadow = null;
-  var ch4Pills = [];
-  var ch4MoodEl = null;
-  var ch4CaptionEl = null;
-  var ch4ActiveStep = 0;
-  var ch4UserPicked = false;
-  var ch4Tilt = { tx: 0, ty: 0, cx: 0, cy: 0 };
-
-  // Ch 05 refs & interactive 5-node User Journey curve
-  var ch5NodesData = [];
-  var ch5Points = [];
-  var ch5SplinePath = null;
-  var ch5SplineLen = 0;
-  var ch5AreaClipRect = null;
-  var ch5GuideLine = null;
-  var ch5Comet = null;
-  var ch5NodeGroups = [];
-  var ch5ColBands = [];
-  var ch5StageTabs = [];
-  var ch5Card = null;
-  var ch5CardStage = null;
-  var ch5CardScore = null;
-  var ch5CardScoreFill = null;
-  var ch5CardTitle = null;
-  var ch5CardEvidence = null;
-  var ch5CardTag = null;
-  var ch5ActiveNode = 2; // Default spotlight on the dramatic "03 痛点" valley
-  var ch5IsHovered = false;
-  var ch5ManualUntil = 0;
-  var ch5LastAutoTick = -1;
+  // Ch 04 & Ch 05 are delegated to window.Chapter4Module (js/chapter4.js)
+  // and window.Chapter5Module (js/chapter5.js) for modular ownership.
 
   // Ch 06 refs
   var ch6CopyBtn = null;
@@ -626,542 +596,66 @@
   }
 
   /* --------------------------------------------------------------------------
-   * Chapter 04 — 项目 I · 幽灵记 GhostLedger（双拼绘本策展分屏）
+   * Chapter 04 & Chapter 05 — Modular Delegation (js/chapter4.js & js/chapter5.js)
    * ------------------------------------------------------------------------ */
-  function setCh4Step(index) {
-    if (!DATA || !DATA.chapter4 || !DATA.chapter4.storySteps) return;
-    var steps = DATA.chapter4.storySteps;
-    if (!steps.length) return;
-    ch4ActiveStep = ((index % steps.length) + steps.length) % steps.length;
-    for (var i = 0; i < ch4Pills.length; i++) {
-      var act = i === ch4ActiveStep;
-      ch4Pills[i].classList.toggle('is-active', act);
-      ch4Pills[i].setAttribute('aria-pressed', act ? 'true' : 'false');
+  function showToastProxy(message, durationMs) {
+    if (typeof global.showToast === 'function') {
+      global.showToast(message, durationMs);
     }
-    var cur = steps[ch4ActiveStep];
-    if (ch4MoodEl) ch4MoodEl.textContent = cur.mood || '';
-    if (ch4CaptionEl) ch4CaptionEl.textContent = cur.caption || '';
+  }
+
+  function buildModuleCtx() {
+    return {
+      openDrawer: openDrawer,
+      esc: esc,
+      clamp: clamp,
+      lerp: lerp,
+      easeOutCubic: easeOutCubic,
+      easeOutQuart: easeOutQuart,
+      easeInOutCubic: easeInOutCubic,
+      buildCatmullRomPath: buildCatmullRomPath,
+      showToast: showToastProxy,
+      portfolioData: DATA
+    };
+  }
+
+  function setCh4Step(index) {
+    if (global.Chapter4Module && typeof global.Chapter4Module.setStep === 'function') {
+      global.Chapter4Module.setStep(index);
+    }
   }
 
   function mountChapter4(data) {
     var sec = document.getElementById('ch-3');
     if (!sec) return;
-    var c4 = data.chapter4;
-
-    var pillsHtml = (c4.storySteps || [])
-      .map(function (st, idx) {
-        return (
-          '<button type="button" class="ch4-pill' + (idx === 0 ? ' is-active' : '') + '" data-step-index="' + idx + '" aria-pressed="' + (idx === 0 ? 'true' : 'false') + '">' +
-            '<span class="ch4-pill-dot" aria-hidden="true"></span>' +
-            '<span>' + esc(st.pill) + '</span>' +
-          '</button>'
-        );
-      })
-      .join('');
-
-    var hlHtml = (c4.highlights || [])
-      .map(function (hl) {
-        return (
-          '<div class="ch4-hl-item">' +
-            '<span class="ch4-hl-label">' + esc(hl.label) + '</span>' +
-            '<h3 class="ch4-hl-title">' + esc(hl.title) + '</h3>' +
-            '<p class="ch4-hl-desc">' + esc(hl.description) + '</p>' +
-          '</div>'
-        );
-      })
-      .join('');
-
-    sec.innerHTML =
-      '<div class="ch4-split">' +
-        '<div class="ch4-left">' +
-          '<div class="ch4-left-top">' +
-            '<div class="ch-eyebrow ch4-eyebrow-left">' +
-              '<span class="ch-eyebrow-num">' + esc(c4.code || '04') + '</span>' +
-              '<span class="ch-eyebrow-rule" aria-hidden="true"></span>' +
-              '<span>INDEPENDENT PRODUCT</span>' +
-            '</div>' +
-          '</div>' +
-          '<div class="ch4-center-group">' +
-            '<div class="ch4-mascot-stage">' +
-              '<div class="ch4-mascot-wrap">' +
-                '<img class="ch4-mascot-img" src="' + esc(c4.image) + '" alt="幽灵记微笑小幽灵" decoding="async">' +
-              '</div>' +
-              '<div class="ch4-floor-shadow" aria-hidden="true"></div>' +
-            '</div>' +
-            '<div class="ch4-story-dock">' +
-              '<div class="ch4-pills" role="group" aria-label="幽灵记交互特性">' + pillsHtml + '</div>' +
-              '<div class="ch4-story-caption">' +
-                '<span class="ch4-caption-mood" id="ch4-mood"></span>' +
-                '<p class="ch4-caption-text" id="ch4-caption"></p>' +
-              '</div>' +
-            '</div>' +
-          '</div>' +
-        '</div>' +
-        '<div class="ch4-right">' +
-          '<div class="ch4-right-inner">' +
-            '<div>' +
-              '<div class="ch4-version">' + esc(c4.version) + '</div>' +
-              '<div class="ch4-title-row">' +
-                '<h2 class="ch4-title">' + esc(c4.title) + '</h2>' +
-                '<span class="ch4-en-title">' + esc(c4.englishTitle) + '</span>' +
-              '</div>' +
-              '<p class="ch4-slogan">' + esc(c4.slogan) + '</p>' +
-              '<p class="ch4-lead">' + esc(c4.lead) + '</p>' +
-            '</div>' +
-            '<div class="ch4-highlights">' + hlHtml + '</div>' +
-            '<div class="ch4-actions">' +
-              '<a class="btn-matte btn-matte--dark" href="' + esc(c4.links.demo.url) + '" target="_blank" rel="noopener noreferrer">' +
-                esc(c4.links.demo.label) + ' <span class="ui-arrow">→</span>' +
-              '</a>' +
-              '<a class="btn-matte btn-matte--outline-light" href="' + esc(c4.links.github.url) + '" target="_blank" rel="noopener noreferrer">' +
-                esc(c4.links.github.label) + ' <span class="ui-arrow">→</span>' +
-              '</a>' +
-              '<button type="button" class="btn-text-link ch4-drawer-btn" data-drawer-id="ghost-ledger">' +
-                esc(c4.drawerCta || '查看产品复盘详情') + ' <span class="ui-arrow">→</span>' +
-              '</button>' +
-            '</div>' +
-          '</div>' +
-        '</div>' +
-      '</div>';
-
-    var leftStage = sec.querySelector('.ch4-left');
-    ch4MascotWrap = sec.querySelector('.ch4-mascot-wrap');
-    ch4Shadow = sec.querySelector('.ch4-floor-shadow');
-    ch4Pills = Array.prototype.slice.call(sec.querySelectorAll('.ch4-pill'));
-    ch4MoodEl = sec.querySelector('#ch4-mood');
-    ch4CaptionEl = sec.querySelector('#ch4-caption');
-
-    ch4Pills.forEach(function (pill) {
-      var pick = function () {
-        ch4UserPicked = true;
-        setCh4Step(parseInt(pill.getAttribute('data-step-index'), 10) || 0);
-      };
-      pill.addEventListener('click', pick);
-      pill.addEventListener('pointerenter', pick);
-    });
-
-    if (leftStage) {
-      leftStage.addEventListener('pointermove', function (e) {
-        if (lastState.isDeterministic) return;
-        var rect = leftStage.getBoundingClientRect();
-        if (!rect.width || !rect.height) return;
-        var nx = (e.clientX - rect.left) / rect.width - 0.5;
-        var ny = (e.clientY - rect.top) / rect.height - 0.5;
-        ch4Tilt.tx = clamp(nx * 14, -7, 7);
-        ch4Tilt.ty = clamp(ny * 10, -5, 5);
-      });
-      leftStage.addEventListener('pointerleave', function () {
-        ch4Tilt.tx = 0;
-        ch4Tilt.ty = 0;
-      });
+    if (global.Chapter4Module && typeof global.Chapter4Module.mount === 'function') {
+      global.Chapter4Module.mount(sec, data.chapter4, buildModuleCtx());
     }
-
-    var drawerBtn = sec.querySelector('[data-drawer-id="ghost-ledger"]');
-    if (drawerBtn) {
-      drawerBtn.addEventListener('click', function () {
-        openDrawer('ghost-ledger', drawerBtn);
-      });
-    }
-
-    setCh4Step(0);
   }
 
   function updateChapter4(t, ambientTime, isDeterministic) {
-    if (!ch4MascotWrap || !ch4Shadow) return;
-
-    // Gentle organic levitation driven deterministically by ambientTime
-    var wave = Math.sin((ambientTime || 0) * 1.55);
-    var bobY = wave * -7;
-
-    if (isDeterministic) {
-      ch4Tilt.cx = 0;
-      ch4Tilt.cy = 0;
-    } else {
-      ch4Tilt.cx += (ch4Tilt.tx - ch4Tilt.cx) * 0.1;
-      ch4Tilt.cy += (ch4Tilt.ty - ch4Tilt.cy) * 0.1;
-    }
-
-    var rot = ch4Tilt.cx * 0.34;
-    ch4MascotWrap.style.transform =
-      'translate3d(' + ch4Tilt.cx.toFixed(2) + 'px, ' + (bobY + ch4Tilt.cy).toFixed(2) + 'px, 0) rotate(' + rot.toFixed(2) + 'deg)';
-
-    var shadowScale = 1 - wave * 0.08;
-    var shadowOp = 0.12 - wave * 0.03;
-    ch4Shadow.style.transform = 'scaleX(' + shadowScale.toFixed(3) + ')';
-    ch4Shadow.style.opacity = shadowOp.toFixed(3);
-
-    // Deterministic showcase cycling for GIF when explicit ambientTime is swept
-    var isDefaultStaticAmb = Math.abs((ambientTime || 0) - t * 2.2) < 0.02;
-    if (isDeterministic && !ch4UserPicked && DATA && DATA.chapter4 && DATA.chapter4.storySteps) {
-      var stepsCount = DATA.chapter4.storySteps.length;
-      if (stepsCount > 0) {
-        var autoIdx = isDefaultStaticAmb ? 0 : Math.floor((ambientTime || 0) / 1.2) % stepsCount;
-        if (autoIdx !== ch4ActiveStep) setCh4Step(autoIdx);
-      }
+    if (global.Chapter4Module && typeof global.Chapter4Module.update === 'function') {
+      global.Chapter4Module.update(t, ambientTime, isDeterministic, lastState);
     }
   }
 
-  /* --------------------------------------------------------------------------
-   * Chapter 05 — 项目 II · 用户旅程可视化与洞察软件（腾讯深海蓝交互舞台）
-   * ------------------------------------------------------------------------ */
   function setCh5ActiveNode(index) {
-    if (!ch5NodesData.length) return;
-    ch5ActiveNode = ((index % ch5NodesData.length) + ch5NodesData.length) % ch5NodesData.length;
-    var node = ch5NodesData[ch5ActiveNode];
-    var pt = ch5Points[ch5ActiveNode];
-
-    for (var i = 0; i < ch5NodesData.length; i++) {
-      var act = i === ch5ActiveNode;
-      if (ch5NodeGroups[i]) ch5NodeGroups[i].classList.toggle('is-active', act);
-      if (ch5ColBands[i]) ch5ColBands[i].classList.toggle('is-active', act);
-      if (ch5StageTabs[i]) {
-        ch5StageTabs[i].classList.toggle('is-active', act);
-        ch5StageTabs[i].setAttribute('aria-selected', act ? 'true' : 'false');
-      }
-    }
-
-    if (ch5GuideLine && pt) {
-      ch5GuideLine.setAttribute('x1', pt.x.toFixed(1));
-      ch5GuideLine.setAttribute('x2', pt.x.toFixed(1));
-    }
-
-    if (ch5Comet && pt) {
-      ch5Comet.style.left = ((pt.x / 900) * 100).toFixed(2) + '%';
-      ch5Comet.style.top = ((pt.y / 248) * 100).toFixed(2) + '%';
-    }
-
-    if (ch5Card && node && pt) {
-      ch5CardStage.textContent = node.step + ' · ' + node.stage;
-      ch5CardScore.textContent = node.score + ' / 100';
-      ch5CardScoreFill.style.width = clamp(node.score, 0, 100) + '%';
-      ch5CardScoreFill.classList.toggle('is-low', node.score < 45);
-      ch5CardTitle.textContent = node.title;
-      ch5CardEvidence.textContent = node.evidence;
-      ch5CardTag.textContent = node.tag;
-
-      // Guaranteed empty-canvas pocket docking per node: ZERO occlusion on desktop & 880x528 GIF!
-      var dockPositions = [
-        { left: '8%',  top: 'auto', bottom: '8px',  tx: '0%'    }, // 01 触达 (score 78): lower-left pocket
-        { left: '26%', top: 'auto', bottom: '8px',  tx: '-45%'  }, // 02 使用 (score 84): lower pocket
-        { left: '50%', top: '6%',   bottom: 'auto', tx: '-50%'  }, // 03 痛点 (score 32): open ocean above valley
-        { left: '63%', top: '6%',   bottom: 'auto', tx: '-100%' }, // 04 洞察 (score 64): open pocket above-left over valley
-        { left: '93%', top: 'auto', bottom: '8px',  tx: '-100%' }  // 05 迭代 (score 90): lower-right pocket clearing tabs
-      ];
-      var dock = dockPositions[ch5ActiveNode] || dockPositions[2];
-      ch5Card.style.left = dock.left;
-      ch5Card.style.top = dock.top;
-      ch5Card.style.bottom = dock.bottom;
-      ch5Card.style.transform = 'translate3d(' + dock.tx + ', 0, 0)';
+    if (global.Chapter5Module && typeof global.Chapter5Module.setActiveNode === 'function') {
+      global.Chapter5Module.setActiveNode(index);
     }
   }
 
   function mountChapter5(data) {
     var sec = document.getElementById('ch-4');
     if (!sec) return;
-    var c5 = data.chapter5;
-    ch5NodesData = c5.nodes || [];
-
-    // Compute exact SVG coordinates inside viewBox="0 0 900 248"
-    var yTop = 36;
-    var yBottom = 204;
-    ch5Points = ch5NodesData.map(function (n, idx) {
-      var x = 90 + idx * 180; // 10%, 30%, 50%, 70%, 90%
-      var score = clamp(Number(n.score) || 50, 0, 100);
-      var y = yBottom - (score / 100) * (yBottom - yTop);
-      return { x: x, y: y, score: score };
-    });
-
-    var splineD = buildCatmullRomPath(ch5Points);
-    var areaD =
-      splineD && ch5Points.length
-        ? splineD +
-          ' L ' +
-          ch5Points[ch5Points.length - 1].x.toFixed(1) +
-          ' ' +
-          yBottom +
-          ' L ' +
-          ch5Points[0].x.toFixed(1) +
-          ' ' +
-          yBottom +
-          ' Z'
-        : '';
-
-    var colBandsSvg = ch5NodesData
-      .map(function (n, idx) {
-        return '<rect class="ch5-col-band" data-node-idx="' + idx + '" x="' + idx * 180 + '" y="0" width="180" height="248"></rect>';
-      })
-      .join('');
-
-    var nodesHtml = ch5Points
-      .map(function (pt, idx) {
-        var leftPct = ((pt.x / 900) * 100).toFixed(2);
-        var topPct = ((pt.y / 248) * 100).toFixed(2);
-        return (
-          '<button type="button" class="ch5-node-btn" data-node-idx="' + idx + '" ' +
-            'style="left:' + leftPct + '%;top:' + topPct + '%;" ' +
-            'aria-label="' + esc(ch5NodesData[idx].stage + '：' + ch5NodesData[idx].title) + '">' +
-            '<span class="ch5-node-ring" aria-hidden="true"></span>' +
-            '<span class="ch5-node-core" aria-hidden="true"></span>' +
-          '</button>'
-        );
-      })
-      .join('');
-
-    var tabsHtml = ch5NodesData
-      .map(function (n, idx) {
-        return (
-          '<button type="button" class="ch5-stage-tab" role="tab" data-node-idx="' + idx + '" aria-selected="false">' +
-            '<span class="ch5-tab-step">' + esc(n.step) + '</span>' +
-            '<span>' + esc(n.stage) + '</span>' +
-            '<span class="ch5-tab-score">' + esc(n.score) + '</span>' +
-          '</button>'
-        );
-      })
-      .join('');
-
-    var pillarsHtml = (c5.pillars || [])
-      .map(function (pl) {
-        return (
-          '<div class="ch5-pillar">' +
-            '<div class="ch5-pillar-head">' +
-              '<span class="ch5-pillar-code">' + esc(pl.code) + '</span>' +
-              '<h3 class="ch5-pillar-title">' + esc(pl.title) + '</h3>' +
-            '</div>' +
-            '<p class="ch5-pillar-desc">' + esc(pl.description) + '</p>' +
-          '</div>'
-        );
-      })
-      .join('');
-
-    var demoLink = c5.links && c5.links.demo ? c5.links.demo : { label: 'GitHub Demo', url: '', isPlaceholder: true };
-    var ghLink = c5.links && c5.links.github ? c5.links.github : null;
-
-    var demoActionHtml = demoLink.isPlaceholder || !demoLink.url
-      ? '<button type="button" class="btn-matte btn-matte--white-navy" id="ch5-demo-placeholder">' + esc(demoLink.label) + ' <span class="ui-arrow">→</span></button>'
-      : '<a class="btn-matte btn-matte--white-navy" href="' + esc(demoLink.url) + '" target="_blank" rel="noopener noreferrer">' + esc(demoLink.label) + ' <span class="ui-arrow">→</span></a>';
-
-    var ghActionHtml = ghLink && !ghLink.isPlaceholder && ghLink.url
-      ? '<a class="btn-matte btn-matte--outline-dark" href="' + esc(ghLink.url) + '" target="_blank" rel="noopener noreferrer">' + esc(ghLink.label) + ' <span class="ui-arrow">→</span></a>'
-      : '';
-
-    sec.innerHTML =
-      '<div class="ch-stage">' +
-        '<div class="ch-container">' +
-          '<div class="ch5-layout">' +
-            '<div class="ch5-header">' +
-              '<div class="ch5-head-copy">' +
-                '<div class="ch-eyebrow ch5-eyebrow">' +
-                  '<span class="ch-eyebrow-num">' + esc(c5.code || '05') + '</span>' +
-                  '<span class="ch-eyebrow-rule" aria-hidden="true"></span>' +
-                  '<span>' + esc(c5.label) + '</span>' +
-                '</div>' +
-                '<h2 class="ch5-title">' + esc(c5.title) + '</h2>' +
-                '<p class="ch5-subtitle">' + esc(c5.subtitle) + '</p>' +
-              '</div>' +
-              '<div class="ch5-head-actions">' +
-                demoActionHtml +
-                ghActionHtml +
-              '</div>' +
-            '</div>' +
-
-            '<div class="ch5-chart-frame" id="ch5-chart-frame">' +
-              '<div class="ch5-chart-topbar">' +
-                '<span>USER JOURNEY EMOTION INDEX · 悬停或点击节点切换证据</span>' +
-                '<span class="ch5-chart-legend">' +
-                  '<span class="ch5-legend-item"><span class="ch5-legend-line"></span>分层等权体验曲线</span>' +
-                '</span>' +
-              '</div>' +
-
-              '<div class="ch5-canvas-wrap">' +
-                '<svg class="ch5-svg" viewBox="0 0 900 248" preserveAspectRatio="none" aria-label="用户旅程五阶段体验曲线">' +
-                  '<defs>' +
-                    '<linearGradient id="ch5-spline-grad" x1="0%" y1="0%" x2="100%" y2="0%">' +
-                      '<stop offset="0%" stop-color="#60A5FA"/>' +
-                      '<stop offset="100%" stop-color="#FFFFFF"/>' +
-                    '</linearGradient>' +
-                    '<linearGradient id="ch5-area-grad" x1="0%" y1="0%" x2="0%" y2="100%">' +
-                      '<stop offset="0%" stop-color="#60A5FA" stop-opacity="0.16"/>' +
-                      '<stop offset="100%" stop-color="#60A5FA" stop-opacity="0.00"/>' +
-                    '</linearGradient>' +
-                    '<clipPath id="ch5-area-clip">' +
-                      '<rect id="ch5-area-clip-rect" x="0" y="0" width="900" height="248"></rect>' +
-                    '</clipPath>' +
-                  '</defs>' +
-                  colBandsSvg +
-                  '<line class="ch5-grid-line" x1="0" y1="36" x2="900" y2="36"></line>' +
-                  '<line class="ch5-grid-line" x1="0" y1="120" x2="900" y2="120"></line>' +
-                  '<line class="ch5-grid-line" x1="0" y1="204" x2="900" y2="204"></line>' +
-                  '<text class="ch5-axis-label" x="14" y="32">100</text>' +
-                  '<text class="ch5-axis-label" x="14" y="116">50</text>' +
-                  '<text class="ch5-axis-label" x="14" y="200">0</text>' +
-                  '<line class="ch5-active-guide" id="ch5-active-guide" x1="450" y1="0" x2="450" y2="248"></line>' +
-                  '<path d="' + areaD + '" fill="url(#ch5-area-grad)" clip-path="url(#ch5-area-clip)"></path>' +
-                  '<path class="ch5-spline-path" id="ch5-spline-path" d="' + splineD + '"></path>' +
-                '</svg>' +
-
-                '<div class="ch5-nodes-overlay">' +
-                  '<span class="ch5-comet-dot" id="ch5-comet" aria-hidden="true"></span>' +
-                  nodesHtml +
-                '</div>' +
-
-                '<div class="ch5-insight-card" id="ch5-insight-card" aria-live="polite">' +
-                  '<div class="ch5-card-meta">' +
-                    '<span class="ch5-card-stage" id="ch5-card-stage"></span>' +
-                    '<span class="ch5-card-score">' +
-                      '<span class="ch5-score-bar"><span class="ch5-score-fill" id="ch5-card-score-fill"></span></span>' +
-                      '<span id="ch5-card-score"></span>' +
-                    '</span>' +
-                  '</div>' +
-                  '<h3 class="ch5-card-title" id="ch5-card-title"></h3>' +
-                  '<p class="ch5-card-evidence" id="ch5-card-evidence"></p>' +
-                  '<span class="ch5-card-tag" id="ch5-card-tag"></span>' +
-                '</div>' +
-              '</div>' +
-
-              '<div class="ch5-stage-tabs" role="tablist" aria-label="旅程阶段节点">' + tabsHtml + '</div>' +
-            '</div>' +
-
-            '<div class="ch5-pillars-wrap">' +
-              '<div class="ch5-pillars">' + pillarsHtml + '</div>' +
-              '<div class="ch5-drawer-col">' +
-                '<button type="button" class="btn-text-link ch5-drawer-btn" data-drawer-id="journey-insight">' +
-                  esc(c5.drawerCta || '查看项目说明') + ' <span class="ui-arrow">→</span>' +
-                '</button>' +
-              '</div>' +
-            '</div>' +
-          '</div>' +
-        '</div>' +
-      '</div>';
-
-    ch5SplinePath = sec.querySelector('#ch5-spline-path');
-    ch5AreaClipRect = sec.querySelector('#ch5-area-clip-rect');
-    ch5GuideLine = sec.querySelector('#ch5-active-guide');
-    ch5Comet = sec.querySelector('#ch5-comet');
-    ch5NodeGroups = Array.prototype.slice.call(sec.querySelectorAll('.ch5-node-btn'));
-    ch5ColBands = Array.prototype.slice.call(sec.querySelectorAll('.ch5-col-band'));
-    ch5StageTabs = Array.prototype.slice.call(sec.querySelectorAll('.ch5-stage-tab'));
-    ch5Card = sec.querySelector('#ch5-insight-card');
-    ch5CardStage = sec.querySelector('#ch5-card-stage');
-    ch5CardScore = sec.querySelector('#ch5-card-score');
-    ch5CardScoreFill = sec.querySelector('#ch5-card-score-fill');
-    ch5CardTitle = sec.querySelector('#ch5-card-title');
-    ch5CardEvidence = sec.querySelector('#ch5-card-evidence');
-    ch5CardTag = sec.querySelector('#ch5-card-tag');
-
-    if (ch5SplinePath && typeof ch5SplinePath.getTotalLength === 'function') {
-      ch5SplineLen = ch5SplinePath.getTotalLength() || 960;
-      ch5SplinePath.style.strokeDasharray = ch5SplineLen.toFixed(1);
-      ch5SplinePath.style.strokeDashoffset = ch5SplineLen.toFixed(1);
+    if (global.Chapter5Module && typeof global.Chapter5Module.mount === 'function') {
+      global.Chapter5Module.mount(sec, data.chapter5, buildModuleCtx());
     }
-
-    var chartFrame = sec.querySelector('#ch5-chart-frame');
-    if (chartFrame) {
-      chartFrame.addEventListener('pointerenter', function () {
-        ch5IsHovered = true;
-      });
-      chartFrame.addEventListener('pointerleave', function () {
-        ch5IsHovered = false;
-      });
-    }
-
-    function bindNodeInteract(el) {
-      var idx = parseInt(el.getAttribute('data-node-idx'), 10);
-      if (isNaN(idx)) return;
-      el.addEventListener('pointerenter', function () {
-        ch5ManualUntil = performance.now() + 5000;
-        setCh5ActiveNode(idx);
-      });
-      el.addEventListener('click', function () {
-        ch5ManualUntil = performance.now() + 9000;
-        setCh5ActiveNode(idx);
-      });
-      el.addEventListener('keydown', function (e) {
-        if (e.key === 'Enter' || e.key === ' ') {
-          e.preventDefault();
-          ch5ManualUntil = performance.now() + 9000;
-          setCh5ActiveNode(idx);
-        }
-      });
-    }
-
-    ch5NodeGroups.forEach(bindNodeInteract);
-    ch5ColBands.forEach(bindNodeInteract);
-    ch5StageTabs.forEach(bindNodeInteract);
-
-    var placeholderBtn = sec.querySelector('#ch5-demo-placeholder');
-    if (placeholderBtn) {
-      placeholderBtn.addEventListener('click', function () {
-        if (typeof global.showToast === 'function') {
-          global.showToast('可在 data/profile.js 中配置 GitHub Demo 链接');
-        }
-      });
-    }
-
-    var drawerBtn = sec.querySelector('[data-drawer-id="journey-insight"]');
-    if (drawerBtn) {
-      drawerBtn.addEventListener('click', function () {
-        openDrawer('journey-insight', drawerBtn);
-      });
-    }
-
-    setCh5ActiveNode(2);
   }
 
   function updateChapter5(t, ambientTime, isDeterministic) {
-    if (!ch5SplinePath || !ch5SplineLen) return;
-
-    // Draw SVG spline via stroke-dashoffset across t = 3.92 -> 4.38
-    var drawP = easeOutCubic(clamp((t - 3.92) / 0.46, 0, 1));
-    var dashOffset = ch5SplineLen * (1 - drawP);
-    ch5SplinePath.style.strokeDashoffset = dashOffset.toFixed(1);
-
-    if (ch5AreaClipRect) {
-      var clipW = 90 + drawP * 720;
-      ch5AreaClipRect.setAttribute('width', clipW.toFixed(1));
-    }
-
-    // Card reveals crisply once spline has swept past 35%
-    if (ch5Card) {
-      var cardOp = easeOutCubic(clamp((drawP - 0.28) / 0.36, 0, 1));
-      ch5Card.style.opacity = cardOp.toFixed(3);
-    }
-
-    // While actively drawing (drawP < 0.98), glide comet smoothly along path tip
-    if (drawP > 0.02 && drawP < 0.98 && typeof ch5SplinePath.getPointAtLength === 'function') {
-      var tip = ch5SplinePath.getPointAtLength(ch5SplineLen * drawP);
-      if (ch5Comet && tip) {
-        ch5Comet.style.opacity = '1';
-        ch5Comet.style.left = ((tip.x / 900) * 100).toFixed(2) + '%';
-        ch5Comet.style.top = ((tip.y / 248) * 100).toFixed(2) + '%';
-      }
-      var leadIdx = clamp(Math.floor(drawP * ch5NodesData.length), 0, ch5NodesData.length - 1);
-      if (isDeterministic && leadIdx !== ch5ActiveNode) {
-        setCh5ActiveNode(leadIdx);
-      }
-      return;
-    }
-
-    if (ch5Comet) {
-      ch5Comet.style.opacity = '0';
-    }
-
-    // Once drawn: auto-advance cleanly when idle (paused on hover / manual pick)
-    if (drawP >= 0.98) {
-      if (isDeterministic) {
-        // Static QA capture (default ambientTime = t * 2.2) spotlights dramatic "03 痛点" valley;
-        // explicit ambientTime sweep (GIF capture) glides across nodes smoothly!
-        var isDefaultAmb = Math.abs((ambientTime || 0) - t * 2.2) < 0.02;
-        var detIdx = (isDefaultAmb || (ambientTime || 0) <= 0.05)
-          ? 2
-          : (2 + Math.floor(ambientTime / 1.15)) % ch5NodesData.length;
-        if (detIdx !== ch5ActiveNode) setCh5ActiveNode(detIdx);
-      } else if (!ch5IsHovered && performance.now() > ch5ManualUntil && t >= 3.7 && t <= 4.8) {
-        var tick = Math.floor((ambientTime || 0) / 3.4);
-        if (tick !== ch5LastAutoTick) {
-          ch5LastAutoTick = tick;
-          setCh5ActiveNode((2 + tick) % ch5NodesData.length);
-        }
-      }
+    if (global.Chapter5Module && typeof global.Chapter5Module.update === 'function') {
+      global.Chapter5Module.update(t, ambientTime, isDeterministic, lastState);
     }
   }
 

@@ -38,7 +38,7 @@
       { index: 0, code: '01', label: '序幕', fullLabel: '序幕', theme: 'dark', stopT: 0.48 },
       { index: 1, code: '02', label: '底色', fullLabel: '研究底色', theme: 'light', stopT: 1.48 },
       { index: 2, code: '03', label: '工作', fullLabel: '工作经历', theme: 'dark', stopT: 2.52 },
-      { index: 3, code: '04', label: '幽灵记', fullLabel: '幽灵记 GhostLedger', theme: 'light', stopT: 3.48 },
+      { index: 3, code: '04', label: '幽灵记', fullLabel: '幽灵记 GhostLedger', theme: 'dark', stopT: 3.48 },
       { index: 4, code: '05', label: '旅程', fullLabel: '用户旅程软件', theme: 'dark', stopT: 4.48 },
       { index: 5, code: '06', label: '联系', fullLabel: '保持联系', theme: 'dark', stopT: 5.00 }
     ],
@@ -79,7 +79,7 @@
           englishSchool: 'Columbia University',
           degree: '临床精神卫生 · 硕士',
           period: '2023.09 – 2025.05',
-          coursework: '认知行为疗法 × 服务设计、200+ 小时访谈训练、实验与研究方法、可用性测试'
+          coursework: '认知行为疗法 × 服务设计、1200+ 小时研究生临床实习与访谈训练、实验与研究方法、可用性测试'
         },
         {
           school: '加州大学圣芭芭拉分校',
@@ -93,13 +93,13 @@
       metrics: [
         {
           id: 'interviews',
-          value: '200+',
-          number: 200,
+          value: '1200+',
+          number: 1200,
           suffix: '+',
           unit: '小时',
-          label: '访谈与心理学训练',
+          label: '研究生临床实习与访谈',
           perspectiveTitle: '追问行为背后的条件',
-          perspectiveDetail: '系统临床访谈与认知行为训练，让我习惯在表层反馈之下拆解任务路径、心理预期与受阻条件。'
+          perspectiveDetail: '研究生阶段完成 1200+ 小时临床实习与系统访谈训练，让我习惯在表层反馈之下拆解任务路径、心理预期与受阻条件。'
         },
         {
           id: 'cross-culture',
@@ -291,7 +291,7 @@
     },
 
     /** -----------------------------------------------------------------------
-     * Chapter 04 · 项目 I：幽灵记 GhostLedger（#ch-3 · 双拼绘本策展分屏）
+     * Chapter 04 · 项目 I：幽灵记 GhostLedger（#ch-3 · 深夜记账暗房 Nocturne Studio）
      * --------------------------------------------------------------------- */
     chapter4: {
       code: '04',
@@ -299,9 +299,11 @@
       title: '幽灵记',
       englishTitle: 'GhostLedger',
       version: '独立产品与全链路开发 · v9.3',
+      platformBadge: 'PWA · ANDROID 15 · ZERO-NET',
       slogan: '累累的，但把账算清。',
       lead: '面向职场人的本地隐私优先极简情绪记账应用，以心理学视角消解消费负罪感，独立完成 PWA 与 Android 原生混合落地。',
-      image: 'assets/ghost-logo.png',
+      image: 'assets/ghost-mascot-cutout.png',
+      mascotImage: 'assets/ghost-mascot-cutout.png',
       // 真实核验的在线 Demo 与源码仓库链接
       links: {
         demo: {
@@ -326,13 +328,17 @@
           description: '坚持无 INTERNET 权限的纯本地隐私架构；独立完成原生 JS/PWA 前端与 Kotlin Android 封装，实现多格式账单解析去重、支付通知 1 秒认领与 SAF 静默备份。'
         }
       ],
-      // 左侧小幽灵旁的 4 个交互式情绪旅程微胶囊
+      // 左侧小幽灵暗房展柜的 4 个交互式情绪旅程阶段
       storySteps: [
         {
           id: 'capture',
           stepCode: '01',
           pill: '1秒抓账',
           mood: '轻盈捕捉',
+          accentKey: 'cyan',
+          bubble: '微信支付 ¥28.0 · 轻点 1 秒认领',
+          telemetryCode: 'AUTO-CAPTURE',
+          telemetryValue: 'Android 15 通知监听 · 1s 入账',
           caption: 'Android 15 支付通知监听自动捕账，弹窗 1 秒确认入账，告别手输阻力。'
         },
         {
@@ -340,6 +346,10 @@
           stepCode: '02',
           pill: '无负罪感',
           mood: '情绪减负',
+          accentKey: 'violet',
+          bubble: '今天累了，记作「试试看」就好',
+          telemetryCode: 'MOOD TAGS',
+          telemetryValue: '普通记录 · 刚需 · 挺值 · 试试看',
           caption: '去掉“冲动消费”道德标签，记账当下只用温和体感词忠实记录状态。'
         },
         {
@@ -347,6 +357,10 @@
           stepCode: '03',
           pill: '7天回看',
           mood: '延迟觉察',
+          accentKey: 'amber',
+          bubble: '7 天前那杯咖啡，现在觉得「挺值」',
+          telemetryCode: '7D REVIEW LOOP',
+          telemetryValue: '后置觉察 · 不评判当下消费',
           caption: '把“值不值、有没有吃灰”后置到 7 天后温和回看，形成真实的消费觉察闭环。'
         },
         {
@@ -354,6 +368,10 @@
           stepCode: '04',
           pill: '零联网',
           mood: '绝对隐私',
+          accentKey: 'sage',
+          bubble: '0 联网权限 · 账本只留在本机',
+          telemetryCode: 'LOCAL-ONLY',
+          telemetryValue: '零 INTERNET 权限 · SAF 静默备份',
           caption: '零 INTERNET 权限架构，账单解析去重与 SAF 文件夹备份全部留在设备本地。'
         }
       ],
@@ -395,7 +413,7 @@
     },
 
     /** -----------------------------------------------------------------------
-     * Chapter 05 · 项目 II：用户旅程可视化与洞察软件（#ch-4 · 腾讯深海蓝舞台）
+     * Chapter 05 · 项目 II：用户旅程可视化与洞察软件（#ch-4 · 午夜观星台 3D 硬件工作台）
      * --------------------------------------------------------------------- */
     chapter5: {
       code: '05',
@@ -403,6 +421,12 @@
       title: '用户旅程可视化与洞察软件',
       fullTitle: '用户旅程可视化与 3D 硬件反馈交互工作台',
       subtitle: '打通体验曲线、双语证据下钻与 3D 硬件拆解反馈的一体化 UXR 决策原型',
+      hardwareModel: 'NovaBrew S1',
+      scopeLabel: 'NovaBrew S1 · 4 户北美家庭模拟体验',
+      scoringModes: [
+        { id: 'all', label: '综合体验' },
+        { id: 'direct', label: '仅直接评价' }
+      ],
 
       // =====================================================================
       // [可 1 秒替换的 GitHub Demo / 源码配置位]
@@ -423,7 +447,7 @@
       },
 
       // 5 个可交互用户旅程节点（触达 → 使用 → 痛点 → 洞察 → 迭代）
-      // score (0-100) 直接驱动 SVG 情绪曲线纵坐标，形成真实起伏与波谷焦点
+      // score / scoreDirect 双口径驱动 SVG 体验曲线，并与 NovaBrew S1 3D 硬件拆解部件双向绑定
       nodes: [
         {
           id: 'reach',
@@ -432,6 +456,14 @@
           title: '开箱认知与双口径基线对齐',
           evidence: '分层汇总多户海外家庭初次接触记录，支持“综合体验”与“直接评价”敏感性切换。',
           score: 78,
+          scoreDirect: 82,
+          partId: 'panel',
+          partLabel: '前置面板',
+          severity: 'OK',
+          severityLabel: '基线正向 · 140 ml',
+          quoteAuthor: 'Mira',
+          quote: '“I said ‘my usual’ and there was my little blue cup. That saved a scroll.”',
+          quoteZh: '说了句“老样子”，常用小杯立刻就出来了。',
           tag: '分层等权户均值'
         },
         {
@@ -439,8 +471,16 @@
           step: '02',
           stage: '使用',
           title: '高频居家交互与情境逐帧回放',
-          evidence: '将真实家庭日常操控、语音指令与环境上下文按时间轴串联，还原连续使用节拍。',
+          evidence: '将真实家庭日常操控、语音指令与备水放杯上下文按时间轴串联，还原连续节拍。',
           score: 84,
+          scoreDirect: 76,
+          partId: 'tank',
+          partLabel: '顶部水箱',
+          severity: 'P2',
+          severityLabel: 'P2 视野受阻 · 2/4 户',
+          quoteAuthor: 'June',
+          quote: '“I used the light on my phone to find the minimum water mark.”',
+          quoteZh: '得用手机手电筒照一下，才找到最低水位线。',
           tag: '3D 情境逐帧回放'
         },
         {
@@ -448,8 +488,16 @@
           step: '03',
           stage: '痛点',
           title: '体验波谷与硬件部件双向定位',
-          evidence: '点击曲线低点直达双语访谈摘录、语音判定分类与 3D 硬件拆解高危部件热点。',
+          evidence: '点击曲线低点直达双语访谈摘录、语音判定分类与 3D 硬件拆解 P0 高危热点。',
           score: 32,
+          scoreDirect: 22,
+          partId: 'voice',
+          partLabel: '语音与出液口',
+          severity: 'P0',
+          severityLabel: 'P0 溢出风险 · 2/4 户',
+          quoteAuthor: 'Mira',
+          quote: '“Stop, please. It said ‘stopping’ but that stream kept going.”',
+          quoteZh: '它说正在停止，可咖啡还在流，吓了我一跳。',
           tag: '严重度 × 提及率'
         },
         {
@@ -457,8 +505,16 @@
           step: '04',
           stage: '洞察',
           title: '跨家庭对比与 AI 评分依据核验',
-          evidence: '同屏对比不同家庭表现与 AI 辅助评分依据，让跨部门评审直接回溯一手现场证据。',
+          evidence: '同屏对比不同家庭称重与归零表现，核验 AI 辅助评分依据，直接回溯一手证据。',
           score: 64,
+          scoreDirect: 58,
+          partId: 'probe',
+          partLabel: '称重与量杯',
+          severity: 'P1',
+          severityLabel: 'P1 称重阻断 · 2/4 户',
+          quoteAuthor: 'June',
+          quote: '“It says 68 grams and we haven’t brewed a drop. That’s confusing.”',
+          quoteZh: '一滴咖啡还没做就显示 68 克，不确定是否已扣冰重。',
           tag: '多维证据下钻'
         },
         {
@@ -468,6 +524,14 @@
           title: '从零散反馈收敛为评审改进清单',
           evidence: '打通体验阶段与具体硬件部件的双向追溯，将离散访谈与日记转化为清晰迭代优先级。',
           score: 90,
+          scoreDirect: 92,
+          partId: 'drawer',
+          partLabel: '滑动杯托与格栅',
+          severity: 'OK',
+          severityLabel: 'P3 清洁优化 · 4/4 户',
+          quoteAuthor: 'Sol',
+          quote: '“The grate lifts straight out. One rinse and I’m back to drawing.”',
+          quoteZh: '格栅一提就出来了，冲一下就能回去画画。',
           tag: 'UXR 决策闭环'
         }
       ],
@@ -593,6 +657,19 @@
     drawers[PORTFOLIO_DATA.chapter5.drawer.id] = PORTFOLIO_DATA.chapter5.drawer;
   }
   PORTFOLIO_DATA.drawers = drawers;
+
+  // Non-enumerable convenience aliases so Chapter4Module/Chapter5Module mount(sec, data, ctx)
+  // works seamlessly whether a module reads `data.storySteps` or `data.chapter4.storySteps`.
+  Object.defineProperty(PORTFOLIO_DATA.chapter4, 'chapter4', {
+    value: PORTFOLIO_DATA.chapter4,
+    enumerable: false,
+    configurable: true
+  });
+  Object.defineProperty(PORTFOLIO_DATA.chapter5, 'chapter5', {
+    value: PORTFOLIO_DATA.chapter5,
+    enumerable: false,
+    configurable: true
+  });
 
   global.PORTFOLIO_DATA = PORTFOLIO_DATA;
 })(typeof window !== 'undefined' ? window : globalThis);
